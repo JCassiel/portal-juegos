@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Duelo Cultura v7 — Arena Trivia 3D</title>
+    <meta
+      name="description"
+      content="Duelo Cultura v7: 17 modos jugables, personajes chibi 3D en Three.js, escenarios dinámicos, reto diario, logros, trofeos y cosméticos."
+    />
+    <meta name="theme-color" content="#060312" />
+    <link rel="canonical" href="https://duelo.cassielrom.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://duelo.cassielrom.com/" />
+    <meta property="og:title" content="Duelo Cultura v7 — Arena Trivia 3D" />
+    <meta
+      property="og:description"
+      content="17 modos de trivia y minijuegos arcade con chibis 3D, audio WebAudio y progreso local."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0620'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2322d3ee' stroke-width='4'/%3E%3Cpath d='M23 36l9-18 9 18z' fill='%23f0abfc'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./css/duelo.css" />
+  </head>
+  <body data-frame="neon">
+    <div class="app">
+      <!-- Fila 1: Barra superior persistente -->
+      <header class="topbar">
+        <div class="brand-wrap">
+          <a class="brand" href="https://juegos.cassielrom.com/" aria-label="Volver al portal de juegos">
+            🎮 DUELO <b>CULTURA</b>
+          </a>
+          <span class="mode-pill" id="topBadge">v7 · 17 modos</span>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="btnMute" type="button" aria-label="Activar o silenciar sonido">🔊 Sonido</button>
+          <button class="icon-btn" id="btnCollection" type="button">✨ Colección</button>
+          <button class="icon-btn" id="btnProfile" type="button">📊 Perfil</button>
+          <button class="icon-btn hidden" id="btnPause" type="button">⏸️ Pausa</button>
+          <button class="icon-btn hidden" id="btnQuit" type="button">🏠 Menú</button>
+        </div>
+      </header>
+
+      <!-- Vista: Menú principal -->
+      <main id="menuScreen" class="menu-screen">
+        <section class="hero-card">
+          <div class="hero-copy">
+            <h1>Arena Trivia <span class="grad">Duelo Cultura v7</span></h1>
+            <p>
+              Elige cualquiera de los <strong>17 modos reales</strong>, personaliza tu chibi 3D y
+              arena neón, completa misiones diarias y colecciona trofeos sin descargas.
+            </p>
+            <div class="profile-strip" id="profileStrip"></div>
+            <div class="hero-cta-row">
+              <button class="btn" id="btnQuickPlay" type="button">🚀 Jugar Clásico</button>
+              <button class="btn alt" id="btnDailyPlay" type="button">📅 Reto Diario</button>
+              <button class="btn ghost" id="btnOpenAudio" type="button">🎚️ Audio</button>
+            </div>
+          </div>
+          <div class="menu-stage-box">
+            <canvas id="menuStage3d" aria-label="Vista previa 3D del personaje chibi"></canvas>
+            <span class="stage-badge" id="menuStageLabel">Nova · Coliseo Neón</span>
+          </div>
+        </section>
+
+        <section class="setup-bar" aria-label="Configuración de partida">
+          <label class="field">
+            Jugador 1
+            <input id="inpP1" type="text" maxlength="18" value="Cassiel" />
+          </label>
+          <label class="field">
+            Jugador 2 (Duelo / Papa)
+            <input id="inpP2" type="text" maxlength="18" value="Luisa" />
+          </label>
+          <label class="field">
+            Categoría
+            <select id="selCat">
+              <option value="">🎲 Todas las categorías</option>
+            </select>
+          </label>
+          <label class="field">
+            Arena 3D
+            <select id="selArena"></select>
+          </label>
+        </section>
+
+        <section aria-labelledby="modesTitle">
+          <div class="section-head">
+            <h2 id="modesTitle">17 Modos de Juego</h2>
+            <div class="filter-tabs" id="groupTabs"></div>
+          </div>
+          <div class="modes-grid" id="modesGrid"></div>
+        </section>
+      </main>
+
+      <!-- Vista: Partida activa (estructura arcade de 6 filas) -->
+      <section id="playScreen" class="play-screen hidden" aria-label="Partida en curso">
+        <!-- Fila 2: HUD -->
+        <div class="hud">
+          <div class="hud-box">
+            <span id="hudTurnLab">Jugador</span>
+            <b id="hudTurn">—</b>
+          </div>
+          <div class="hud-box">
+            <span>Puntos</span>
+            <b id="hudScore">0</b>
+          </div>
+          <div class="hud-box">
+            <span>Racha</span>
+            <b id="hudStreak">0 🔥</b>
+          </div>
+          <div class="hud-box">
+            <span id="hudExtraLab">Pregunta</span>
+            <b id="hudExtra">1/10</b>
+          </div>
+        </div>
+
+        <div class="play-main">
+          <!-- Fila 3: Escenario 3D Three.js -->
+          <div class="stage-card">
+            <canvas id="stage3d" aria-label="Escenario 3D animado con personajes chibi"></canvas>
+            <div class="stage-callout" id="stageCallout">¡Listos para el duelo!</div>
+            <div class="race-track hidden" id="raceTrack">
+              <div class="track-row">
+                <span id="raceNameA">P1</span>
+                <div class="track-bar"><i id="raceBarA" style="width: 0%"></i></div>
+                <span id="racePosA">0/10</span>
+              </div>
+              <div class="track-row">
+                <span id="raceNameB">CPU</span>
+                <div class="track-bar cpu"><i id="raceBarB" style="width: 0%"></i></div>
+                <span id="racePosB">0/10</span>
+              </div>
+            </div>
+            <span class="stage-arena-tag" id="stageArenaTag">Coliseo Neón</span>
+          </div>
+
+          <!-- Filas 4 y 5: Pregunta + Controles interactivos -->
+          <div class="qa-card">
+            <div class="timer-track" aria-label="Tiempo restante">
+              <div class="timer-fill" id="timerFill"></div>
+            </div>
+            <div class="q-meta">
+              <span id="qCat">Categoría</span>
+              <span id="qBadge">Fácil</span>
+            </div>
+            <p class="q-text" id="qText">Cargando...</p>
+
+            <!-- Trivia / Basta / Ruleta opciones -->
+            <div id="optsGrid" class="opts-grid"></div>
+
+            <!-- Ruleta panel -->
+            <div id="ruletaPanel" class="ruleta-box hidden">
+              <div class="ruleta-wheel" id="ruletaWheel">🎲 Pulsa Girar Ruleta</div>
+              <button class="btn alt" id="btnSpinRuleta" type="button">🎡 Girar Ruleta</button>
+            </div>
+
+            <!-- Ahorcado panel -->
+            <div id="hangPanel" class="hidden">
+              <div class="hang-word" id="hangWord"></div>
+              <p id="hangClue" style="margin: 6px 0; color: #fde68a; font-size: 0.88rem; text-align: center"></p>
+              <div class="hang-kb" id="hangKb"></div>
+            </div>
+
+            <!-- Simón Neón panel -->
+            <div id="simonPanel" class="hidden">
+              <div class="simon-grid" id="simonGrid">
+                <button class="simon-pad" data-pad="0" type="button">1 · Cian</button>
+                <button class="simon-pad" data-pad="1" type="button">2 · Magenta</button>
+                <button class="simon-pad" data-pad="2" type="button">3 · Verde</button>
+                <button class="simon-pad" data-pad="3" type="button">4 · Dorado</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 6: Comodines y retroalimentación -->
+        <div class="controls-row">
+          <div class="msg-bar" id="msgBar" aria-live="polite"></div>
+          <div class="lifelines" id="lifelinesBar">
+            <button class="btn ghost small" id="btnFifty" type="button">✂️ 50/50 (F)</button>
+            <button class="btn ghost small" id="btnPlus" type="button">⏳ +5s (T)</button>
+            <button class="btn ghost small" id="btnSkip" type="button">⏭️ Saltar (S)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista: Resultados -->
+      <section id="resultsScreen" class="results-card hidden" aria-label="Resultados de la partida">
+        <h2 id="resTitle">¡Partida terminada!</h2>
+        <p id="resSub" style="margin: 0; color: var(--muted)"></p>
+        <div class="results-stats">
+          <div class="res-box">
+            <span>Puntos</span>
+            <b id="resScore">0</b>
+          </div>
+          <div class="res-box">
+            <span>Precisión</span>
+            <b id="resAcc">0%</b>
+          </div>
+          <div class="res-box">
+            <span>Recompensa</span>
+            <b id="resReward">+0 XP</b>
+          </div>
+        </div>
+        <div class="unlock-list" id="resUnlocks"></div>
+        <div class="hero-cta-row" style="justify-content: center">
+          <button class="btn" id="btnReplay" type="button">🔁 Jugar otra vez</button>
+          <button class="btn alt" id="btnResMenu" type="button">📋 Otros modos</button>
+          <button class="btn ghost" id="btnShare" type="button">📤 Compartir</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Modal: Pausa -->
+    <div class="modal-backdrop hidden" id="pauseModal" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="modal" style="max-width: 420px; text-align: center">
+        <h2 id="pauseTitle" style="margin: 0">⏸️ Juego en pausa</h2>
+        <p style="margin: 0; color: var(--muted)">Atajos PC: 1–4 responder · F 50/50 · T +5s · S saltar · P pausa.</p>
+        <button class="btn" id="btnResume" type="button">▶️ Continuar</button>
+        <button class="btn ghost" id="btnPauseQuit" type="button">🏠 Volver al menú</button>
+      </div>
+    </div>
+
+    <!-- Modal: Colección (Cosméticos, Misiones, Logros, Trofeos) -->
+    <div class="modal-backdrop hidden" id="collectionModal" role="dialog" aria-modal="true" aria-labelledby="colTitle">
+      <div class="modal">
+        <div class="modal-head">
+          <h2 id="colTitle">✨ Colección y Progresión</h2>
+          <button class="icon-btn" data-close="collectionModal" type="button">✕ Cerrar</button>
+        </div>
+        <div class="filter-tabs" id="colTabs">
+          <button class="tab-btn active" data-coltab="chibis" type="button">Chibis</button>
+          <button class="tab-btn" data-coltab="arenas" type="button">Arenas</button>
+          <button class="tab-btn" data-coltab="frames" type="button">Marcos</button>
+          <button class="tab-btn" data-coltab="missions" type="button">Misiones</button>
+          <button class="tab-btn" data-coltab="trophies" type="button">Trofeos</button>
+          <button class="tab-btn" data-coltab="achievements" type="button">Logros</button>
+        </div>
+        <div id="colBody"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Perfil, Estadísticas y Respaldo -->
+    <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profTitle">
+      <div class="modal">
+        <div class="modal-head">
+          <h2 id="profTitle">📊 Perfil y Estadísticas</h2>
+          <button class="icon-btn" data-close="profileModal" type="button">✕ Cerrar</button>
+        </div>
+        <div id="profileBody"></div>
+        <div class="hero-cta-row">
+          <button class="btn ghost small" id="btnExportJson" type="button">⬇️ Exportar respaldo JSON</button>
+          <label class="btn ghost small" style="cursor: pointer">
+            ⬆️ Importar respaldo
+            <input id="inpImportJson" type="file" accept="application/json" class="hidden" />
+          </label>
+        </div>
+        <p id="profileMsg" style="margin: 0; color: var(--gold); font-size: 0.86rem" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <!-- Modal: Controles de Audio -->
+    <div class="modal-backdrop hidden" id="audioModal" role="dialog" aria-modal="true" aria-labelledby="audTitle">
+      <div class="modal" style="max-width: 440px">
+        <div class="modal-head">
+          <h2 id="audTitle">🎚️ Audio WebAudio</h2>
+          <button class="icon-btn" data-close="audioModal" type="button">✕ Cerrar</button>
+        </div>
+        <label class="audio-row">
+          <span>Música</span>
+          <input id="volMusic" type="range" min="0" max="100" value="25" />
+          <b id="volMusicVal">25%</b>
+        </label>
+        <label class="audio-row">
+          <span>Efectos</span>
+          <input id="volSfx" type="range" min="0" max="100" value="55" />
+          <b id="volSfxVal">55%</b>
+        </label>
+        <button class="btn ghost small" id="btnAudioTest" type="button">🎵 Probar sonido</button>
+      </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
