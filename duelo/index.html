@@ -3,349 +3,157 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="8.2.0" />
-    <title>Duelo Cultura: Arcade Show v8.2</title>
+    <meta name="app-version" content="9.0.0" />
+    <title>Sobremesa · Trivia y duelos entre amigos</title>
     <meta
       name="description"
-      content="Duelo Cultura: Arcade Show v8.2 — Interfaz fiel al v6 original con 1,188 preguntas MC + formatos v6 (1,253 reactivos), 26 modos jugables, 2P local y online por código."
+      content="Sobremesa es un juego cálido de trivia y duelos entre amigos y familia. 26 modos, más de 1,300 preguntas, 13 personajes ilustrados y salas rápidas por código."
     />
-    <meta name="theme-color" content="#060a17" />
+    <meta name="theme-color" content="#FBF6EE" />
     <link rel="canonical" href="https://duelo.cassielrom.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://duelo.cassielrom.com/" />
-    <meta property="og:title" content="Duelo Cultura: Arcade Show v8.2" />
+    <meta property="og:title" content="Sobremesa · Trivia y duelos entre amigos" />
     <meta
       property="og:description"
-      content="26 modos arcade y trivia, 1,253 reactivos validados, 13 chibis 3D con accesorios, 2 jugadores local y salas por código."
+      content="Siéntate a la mesa: 26 modos de trivia y minijuegos, 13 personajes animados, 2 jugadores local y salas online por código."
     />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23060a17'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2322d3ee' stroke-width='4'/%3E%3Cpath d='M23 36l9-18 9 18z' fill='%23fb7185'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FBF6EE'/%3E%3Ccircle cx='32' cy='34' r='20' fill='%23D86840'/%3E%3Cpath d='M22 31h20a10 10 0 0 1-20 0z' fill='%23FFFDF9'/%3E%3Cpath d='M42 32h3a4 4 0 0 1 0 8h-4' fill='none' stroke='%23FFFDF9' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='18' r='4' fill='%23E3A336'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="./css/duelo.css?v=8.2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/duelo.css?v=9.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
-    <div id="errorToast" class="error-toast hidden" role="alert" aria-live="assertive"></div>
+    <div id="errorToast" class="toast hidden" role="alert" aria-live="assertive"></div>
 
     <div class="app">
-      <!-- ===== TOPBAR MENÚ (EXACTO v6) ===== -->
+      <!-- ===== TOPBAR MINIMALISTA ===== -->
       <header class="topbar">
-        <div class="topbar-row">
-          <a class="brand" href="https://juegos.cassielrom.com/" aria-label="Volver a Juegos Cassiel">
-            <div class="brand-logo" aria-hidden="true">⚔</div>
-            <div style="min-width:0">
-              <h1>Duelo Cultura</h1>
-              <p id="topSub">v8.2 · 26 modos · 1,188 MC + especiales</p>
-            </div>
-          </a>
-          <div class="row" style="gap:5px;flex-wrap:nowrap">
-            <button class="icon-btn" id="btnTtsTop" type="button" title="Voz alta">🎙️</button>
-            <button class="icon-btn" id="btnMusicTop" type="button" title="Música">🎵</button>
-            <button class="icon-btn" id="btnAudioPopTop" type="button" title="Estudio de audio">🎚️</button>
+        <a class="brand" href="https://juegos.cassielrom.com/" aria-label="Sobremesa — Volver a Juegos Cassiel">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
+              <path d="M9 17h15a7.5 7.5 0 0 1-15 0z" fill="#FFFDF9" />
+              <path d="M24 18.5h2a3 3 0 0 1 0 6h-2.5" stroke="#FFFDF9" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M13 11.5c0-2 2-2 2-4M18 12c0-2 2-2 2-4" stroke="#F6E4C8" stroke-width="2" stroke-linecap="round" />
+            </svg>
           </div>
+          <div class="brand-copy">
+            <h1>Sobremesa</h1>
+            <p>Trivia entre amigos</p>
+          </div>
+        </a>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="btnMusicTop" type="button" title="Sonido" aria-label="Activar o silenciar sonido">🔊</button>
+          <button class="pill-btn" id="btnOpenMenuSheet" type="button" aria-label="Abrir ajustes, progreso y ayuda">
+            <span>☰</span>
+            <span>Menú</span>
+          </button>
         </div>
-        <nav class="seg-tabs" aria-label="Vistas principales">
-          <button class="tab-btn active" data-tab="play" type="button">🎮 Jugar</button>
-          <button class="tab-btn" data-tab="online" type="button">🌐 Online</button>
-          <button class="tab-btn" data-tab="players" type="button">🧸 Chibis</button>
-          <button class="tab-btn" data-tab="records" type="button">🏆 Récords</button>
-        </nav>
       </header>
 
-      <!-- ===== POPOVER ESTUDIO DE AUDIO (EXACTO v6) ===== -->
-      <div id="audioPopover" class="audio-popover hidden" role="dialog" aria-label="Estudio de Audio">
-        <div class="row-between">
-          <strong style="font-size:13px">🎚️ Estudio de Audio</strong>
-          <button class="icon-btn" id="btnCloseAudioPop" type="button" style="padding:2px 8px;min-height:28px;font-size:11px">✕</button>
-        </div>
-        <div class="row-between" style="font-size:12px">
-          <span class="muted">🔊 Audio maestro</span>
-          <button class="btn btn-sm" id="btnToggleMute" type="button">ON</button>
-        </div>
-        <div>
-          <div class="row-between" style="font-size:11px"><span>Volumen Música</span><strong id="musicVolLabel">25%</strong></div>
-          <input type="range" id="musicVolSlider" min="0" max="100" value="25" style="width:100%;accent-color:var(--p1)" />
-        </div>
-        <div>
-          <div class="row-between" style="font-size:11px"><span>Volumen SFX</span><strong id="sfxVolLabel">55%</strong></div>
-          <input type="range" id="sfxVolSlider" min="0" max="100" value="55" style="width:100%;accent-color:var(--gold)" />
-        </div>
-        <div class="muted" style="font-size:10.5px;font-weight:800">Estilo musical dinámico:</div>
-        <div class="row" id="styleRow" style="gap:4px">
-          <button class="btn btn-sm" data-style="funk" type="button">🎷 Funk</button>
-          <button class="btn btn-sm" data-style="chip" type="button">🕹️ Chip</button>
-          <button class="btn btn-sm" data-style="pop" type="button">⚡ Pop</button>
-          <button class="btn btn-sm" data-style="retro" type="button">👾 16-bit</button>
-        </div>
-        <div class="row-between" style="font-size:11.5px;padding-top:4px;border-top:1px solid var(--border)">
-          <span class="muted">🧊 Motor 3D / 2D</span>
-          <button class="btn btn-sm" id="btnToggleGfx" type="button">3D WebGL</button>
-        </div>
-      </div>
-
-      <!-- ===== VISTA 1: MENÚ JUGAR (EXACTO v6) ===== -->
-      <section id="viewPlay" class="stack">
-        <div id="resumeBanner" class="card hidden" style="border-color:rgba(251,191,36,0.55);background:rgba(251,191,36,0.1)">
-          <div class="row-between">
-            <div>
-              <strong style="color:#fde68a;font-size:13px">💾 Partida guardada en curso</strong>
-              <div class="muted" id="resumeSummary"></div>
-            </div>
-            <div class="row">
-              <button class="btn btn-sm btn-warn" id="btnResumeGame" type="button">Continuar</button>
-              <button class="btn btn-sm" id="btnDiscardGame" type="button">Descartar</button>
-            </div>
+      <!-- ===== PANTALLA PRINCIPAL: CLARA Y COZY ===== -->
+      <main id="viewPlay" class="home-view">
+        <div id="resumeBanner" class="resume-banner hidden">
+          <div class="resume-copy">
+            <strong>Partida en pausa</strong>
+            <span id="resumeSummary"></span>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:nowrap">
+            <button class="btn btn-sm btn-primary" id="btnResumeGame" type="button">Seguir</button>
+            <button class="btn btn-sm btn-soft" id="btnDiscardGame" type="button" aria-label="Descartar partida">✕</button>
           </div>
         </div>
 
-        <!-- Preview 3D en vivo de ambos Chibis (EXACTO v6) -->
-        <div class="card stack" style="padding:10px">
-          <div class="menu-preview-wrap">
-            <canvas id="menuStageCanvas" aria-label="Vista previa 3D de ambos personajes"></canvas>
-            <div class="menu-preview-vs">VS</div>
+        <section class="hero-card" aria-label="Escenario principal">
+          <div class="hero-stage-wrap" id="menuStageWrap"></div>
+          <div class="hero-player-bar">
+            <button class="char-pill" id="btnOpenCharSheet" type="button" aria-label="Elegir personajes y nombres">
+              <span class="char-pill-avatar" id="heroCharAvatar"></span>
+              <span class="char-pill-text">
+                <strong id="heroCharLabel">Cassiel · Nora</strong>
+                <small id="heroCharSub">Cambiar personaje o rival</small>
+              </span>
+              <span class="char-pill-caret" aria-hidden="true">›</span>
+            </button>
+            <span class="stars-pill" id="homeStarsPill" title="Estrellas acumuladas">⭐ 160</span>
           </div>
-          <div class="grid2">
-            <div class="player-pick p1" id="pickBoxP1">
-              <span class="pick-label">● Jugador 1</span>
-              <input class="pick-input" id="inpP1" type="text" maxlength="18" value="Cassiel" aria-label="Nombre Jugador 1" />
-              <select class="pick-select" id="selChibi1" aria-label="Personaje Jugador 1"></select>
-            </div>
-            <div class="player-pick p2" id="pickBoxP2">
-              <span class="pick-label">● Jugador 2</span>
-              <input class="pick-input" id="inpP2" type="text" maxlength="18" value="Luisa" aria-label="Nombre Jugador 2" />
-              <select class="pick-select" id="selChibi2" aria-label="Personaje Jugador 2"></select>
-            </div>
+        </section>
+
+        <section class="play-cta-block" aria-label="Iniciar partida">
+          <button class="btn btn-cta" id="btnStartGame" type="button">
+            <span>¡Jugar ahora!</span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </button>
+          <p class="start-summary" id="startSummary">Clásico · 10 preguntas · Todas las categorías</p>
+        </section>
+
+        <!-- Sub-opciones contextuales (solo visibles si el modo elegido lo requiere) -->
+        <div id="bossOptsBox" class="context-card hidden">
+          <strong>Elige tu jefe de la mesa</strong>
+          <div class="chip-row" id="bossSelectRow">
+            <button class="chip active" data-boss="dragon" type="button">🐉 Dragón de Barro</button>
+            <button class="chip" data-boss="robot" type="button">🤖 Autómata</button>
+            <button class="chip" data-boss="octopus" type="button">🐙 Pulpo Sabio</button>
           </div>
         </div>
 
-        <!-- Selector de 26 Modos en 3 Grupos (EXACTO v6) -->
-        <div class="card stack">
-          <div class="row-between">
-            <h2 class="section-title">🎬 Elige tu Modo <span>(<span id="modeCountLabel">26</span> modos)</span></h2>
-            <button class="btn btn-sm" id="btnRandomPair" type="button">🎲 Pareja al azar</button>
+        <section class="modes-section" aria-labelledby="featuredModesTitle">
+          <div class="section-head">
+            <h2 id="featuredModesTitle">Elige cómo jugar</h2>
+            <button class="text-link" id="btnAllModes" type="button">Ver los 26 modos →</button>
           </div>
+          <div class="featured-grid" id="featuredModesGrid"></div>
+        </section>
+      </main>
 
-          <div class="group-label">🕹️ Mini-Juegos Arcade y Torneo <span class="badge badge-new">v6 + v8</span></div>
-          <div class="grid3" id="modesGridArcade"></div>
-
-          <div class="group-label">⚔️ Duelos de Trivia y 2P</div>
-          <div class="grid3" id="modesGridTrivia"></div>
-
-          <div class="group-label">🔥 Cooperativo, Reto y Caos</div>
-          <div class="grid3" id="modesGridCoop"></div>
-
-          <!-- Sub-opciones contextuales v6 -->
-          <div id="bossOptsBox" class="sub-opts hidden">
-            <strong style="font-size:12px;color:#fca5a5">⚔️ Jefe Final (elige tu rival)</strong>
-            <div class="row" id="bossSelectRow">
-              <button class="chip sel-acad" data-boss="dragon" type="button">🐉 Dragón Neón (8 HP)</button>
-              <button class="chip" data-boss="robot" type="button">🤖 Mecha-Bot (9 HP)</button>
-              <button class="chip" data-boss="octopus" type="button">🐙 Pulpo Cósmico (10 HP)</button>
-            </div>
-          </div>
-
-          <div id="local2pOptsBox" class="sub-opts hidden">
-            <strong style="font-size:12px;color:#7dd3fc">👥 Ajustes de partida (Rondas y Dificultad)</strong>
-            <div class="row" style="gap:8px">
-              <select class="pick-select" id="selRounds" style="width:auto;flex:1" aria-label="Rondas">
-                <option value="6">6 rondas</option>
-                <option value="10" selected>10 rondas</option>
-                <option value="14">14 rondas</option>
-                <option value="20">20 rondas</option>
-              </select>
-              <select class="pick-select" id="selDiff" style="width:auto;flex:1" aria-label="Dificultad">
-                <option value="progresiva">📈 Progresiva</option>
-                <option value="facil">🌱 Fácil</option>
-                <option value="media">⚡ Media</option>
-                <option value="dificil">🔥 Difícil</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Formatos y Categorías (EXACTO v6) -->
-        <div class="card stack">
-          <div class="row-between">
-            <h2 class="section-title">🧩 Formatos de Reto (v6)</h2>
-            <span class="badge" id="bankTotalLabel">1,188 MC</span>
-          </div>
-          <div class="quick-chips" id="formatChips"></div>
-
-          <div class="row-between" style="padding-top:7px;border-top:1px solid var(--border)">
-            <h2 class="section-title">📚 Categorías (8)</h2>
-            <button class="btn btn-sm" id="btnCatAll" type="button">Todas</button>
-          </div>
-          <div class="quick-chips" id="catChips"></div>
-
-          <div class="row-between" style="padding-top:7px;border-top:1px solid var(--border);gap:8px">
-            <div class="row" id="timeChips">
-              <span class="muted" style="font-size:11.5px;font-weight:800">⏱️</span>
-              <button class="chip" data-t="10" type="button">10s</button>
-              <button class="chip sel-acad" data-t="15" type="button">15s</button>
-              <button class="chip" data-t="20" type="button">20s</button>
-              <button class="chip" data-t="30" type="button">30s</button>
-            </div>
-            <label class="row muted" style="font-size:11.5px;cursor:pointer">
-              <input type="checkbox" id="chkTtsMenu" style="accent-color:var(--p1)" /> 🎙️ Voz alta
-            </label>
-          </div>
-        </div>
-
-        <button class="btn btn-lg btn-p1" id="btnStartGame" type="button" style="width:100%;font-size:17px">
-          🎬 ¡QUE EMPIECE EL SHOW!
-        </button>
-      </section>
-
-      <!-- ===== VISTA ONLINE (ESTILO v6) ===== -->
-      <section id="viewOnline" class="hidden stack">
-        <div class="card stack">
-          <h2 class="section-title">🌐 Duelo Online con Código</h2>
-          <div class="info-banner" id="onlineStatusBanner">
-            ℹ️ <b>Duelo determinista por código/enlace:</b> ambos jugadores responden exactamente
-            las mismas preguntas en el mismo orden. Al terminar, compartes tu enlace de resultado
-            para comparar puntajes cara a cara.
-          </div>
-          <div class="grid2">
-            <div class="player-pick p1">
-              <span class="pick-label">1. Crear sala nueva</span>
-              <select class="pick-select" id="selOnRounds" aria-label="Rondas online">
-                <option value="6">6 rondas</option>
-                <option value="10" selected>10 rondas</option>
-                <option value="14">14 rondas</option>
-              </select>
-              <select class="pick-select" id="selOnCat" aria-label="Categoría online"></select>
-              <select class="pick-select" id="selOnDiff" aria-label="Dificultad online">
-                <option value="progresiva">📈 Progresiva</option>
-                <option value="facil">🌱 Fácil</option>
-                <option value="media">⚡ Media</option>
-                <option value="dificil">🔥 Difícil</option>
-              </select>
-              <button class="btn btn-p1" id="btnCreateRoom" type="button">➕ Crear sala y código</button>
-            </div>
-            <div class="player-pick p2">
-              <span class="pick-label">2. Unirse con código o enlace</span>
-              <input class="pick-input" id="inpJoinCode" type="text" placeholder="https://duelo.cassielrom.com/?sala=..." />
-              <button class="btn btn-p2" id="btnJoinRoom" type="button">🔗 Cargar sala</button>
-              <p id="onlineJoinErr" class="err-inline hidden" role="alert"></p>
-            </div>
-          </div>
-
-          <div id="onlineLobbyCard" class="online-lobby hidden">
-            <div class="row-between">
-              <div>
-                <span class="badge lv2" id="lobbyCodeBadge">DC8-XXXXX</span>
-                <strong id="lobbyTitle" style="display:block;margin-top:4px;font-size:14px">Sala lista</strong>
-              </div>
-              <button class="btn btn-sm" id="btnCopyRoomLink" type="button">📋 Copiar enlace</button>
-            </div>
-            <p class="muted" id="lobbyMeta"></p>
-            <div id="lobbyRivalBox" class="rival-box hidden"></div>
-            <div class="row">
-              <button class="btn btn-p1" id="btnStartOnline" type="button">🚀 ¡Jugar este duelo!</button>
-              <button class="btn btn-sm" id="btnClearOnline" type="button">✕ Salir</button>
-            </div>
-          </div>
-
-          <div>
-            <div class="group-label" style="margin-bottom:6px">Historial reciente por código</div>
-            <div id="onlineHistoryList" class="stack" style="gap:5px"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== VISTA 2: PERSONAJES 3D + ACCESORIOS (EXACTO v6) ===== -->
-      <section id="viewPlayers" class="hidden stack">
-        <div class="card stack">
-          <div class="row-between">
-            <div>
-              <h2 class="section-title">🧸 Galería 3D (13 Chibis)</h2>
-              <p class="muted">Desbloquea y equipa chibis, accesorios 3D, arenas y marcos.</p>
-            </div>
-            <span class="badge lv3" id="starsBadge">⭐ 160</span>
-          </div>
-          <div class="preview-3d-box">
-            <canvas id="previewCanvas" aria-label="Vista 3D del personaje seleccionado"></canvas>
-            <span class="badge" id="previewCharName" style="position:absolute;top:8px;left:9px;pointer-events:none">Nova</span>
-          </div>
-          <div class="row" style="justify-content:center">
-            <button class="btn btn-sm btn-ok" id="btnPrevWin" type="button">🎉 Bailar</button>
-            <button class="btn btn-sm btn-bad" id="btnPrevFail" type="button">💥 Caer</button>
-          </div>
-          <div class="quick-chips" id="colTabs">
-            <button class="chip sel-acad" data-coltab="chibis" type="button">🧸 Chibis (13)</button>
-            <button class="chip" data-coltab="accessories" type="button">🕶️ Accesorios (7)</button>
-            <button class="chip" data-coltab="arenas" type="button">🏟️ Arenas (6)</button>
-            <button class="chip" data-coltab="frames" type="button">🎨 Marcos (6)</button>
-          </div>
-          <div id="colBody"></div>
-        </div>
-      </section>
-
-      <!-- ===== VISTA 3: RÉCORDS, LOGROS Y BANCO (EXACTO v6) ===== -->
-      <section id="viewRecords" class="hidden stack">
-        <div class="card stack">
-          <h2 class="section-title">🏆 Récords, Misiones y Logros</h2>
-          <div id="profileBody"></div>
-          <div class="group-label">🎯 Misiones Diarias</div>
-          <div id="missionsBox" class="stack" style="gap:6px"></div>
-          <div class="group-label">🏆 Trofeos (<span id="trophyCount">0/12</span>)</div>
-          <div id="trophiesGrid" class="cos-grid"></div>
-          <div class="group-label">🏅 Logros (<span id="achCount">0/56</span>)</div>
-          <div id="achGrid" class="quick-chips"></div>
-          <div class="group-label">💾 Respaldo y Banco de Preguntas</div>
-          <p class="muted" id="bankSummary"></p>
-          <div class="row">
-            <button class="btn btn-sm" id="btnExportJson" type="button">⬇️ Exportar JSON</button>
-            <label class="btn btn-sm" style="cursor:pointer">
-              ⬆️ Importar JSON
-              <input id="inpImportJson" type="file" accept="application/json" class="hidden" />
-            </label>
-          </div>
-          <p class="muted" id="profileMsg" style="color:#fde68a"></p>
-        </div>
-      </section>
-
-      <!-- ===== PANTALLA DE JUEGO: 6 FILAS EXACTAS v6 (SIN SOLAPAMIENTO) ===== -->
-      <section id="viewGame" class="hidden">
-        <!-- FILA 1: Barra superior ultracompacta -->
+      <!-- ===== PANTALLA DE JUEGO: 6 FILAS LIMPIAS ===== -->
+      <section id="viewGame" class="game-view hidden" aria-label="Partida en curso">
+        <!-- Fila 1: Barra superior ultracompacta -->
         <div class="slim-top-bar">
           <div class="slim-left">
             <button class="slim-pill" id="btnExitGame" type="button">← Salir</button>
-            <button class="slim-icon" id="btnPauseGame" type="button" title="Pausar">⏸</button>
+            <button class="slim-icon" id="btnPauseGame" type="button" title="Pausar" aria-label="Pausar">⏸</button>
           </div>
-          <div class="slim-mode-pill" id="stageModePill">🎯 Clásico • 1/10</div>
+          <div class="slim-mode-pill" id="stageModePill">☕ Clásico • 1/10</div>
           <div class="slim-right">
-            <button class="slim-icon" id="btnTtsGame" type="button" title="Voz alta">🎙️</button>
-            <button class="slim-icon" id="btnMusicGame" type="button" title="Música">🎵</button>
-            <button class="slim-icon" id="btnAudioPopGame" type="button" title="Estudio de audio">🎚️</button>
+            <button class="slim-icon" id="btnTtsGame" type="button" title="Voz alta" aria-label="Voz alta">🎙️</button>
+            <button class="slim-icon" id="btnMusicGame" type="button" title="Sonido" aria-label="Sonido">🔊</button>
           </div>
         </div>
 
-        <!-- FILA 2: Barra de estado del modo (Jefe / Carrera / Turno / Papa) -->
+        <!-- Fila 2: Tira contextual (Jefe / Carrera / Turno / Papa) -->
         <div class="mode-strip hidden" id="modeStrip">
-          <span id="modeStripLabel">🐉 Dragón Neón</span>
+          <span id="modeStripLabel">🐉 Dragón de Barro</span>
           <div class="boss-hp-track hidden" id="bossHpWrap">
             <div class="boss-hp-fill" id="bossHpFill" style="width:100%"></div>
-            <span class="boss-hp-inline" id="bossHpText">8/8 HP</span>
+            <span class="boss-hp-inline" id="bossHpText">8/8</span>
           </div>
           <div class="race-track hidden" id="raceTrackWrap">
             <div class="race-lane"><div class="race-bar-fill" id="raceBarA" style="width:0%"></div></div>
-            <div class="race-lane"><div class="race-bar-fill cpu" id="raceBarB" style="width:0%"></div></div>
+            <div class="race-lane"><div class="race-bar-fill rival" id="raceBarB" style="width:0%"></div></div>
           </div>
-          <span id="modeStripRight" style="white-space:nowrap"></span>
+          <span id="modeStripRight" class="strip-right"></span>
         </div>
 
-        <!-- FILA 3: Escenario 3D COMPLETAMENTE DESPEJADO -->
-        <div class="stage-3d-wrap" id="stage3dWrap">
-          <canvas id="stage3d" aria-label="Escenario 3D animado"></canvas>
-          <div class="stage-callout" id="stageCallout">¡Listos para el show!</div>
-          <span class="stage-arena-tag" id="stageArenaTag">Coliseo Neón</span>
+        <!-- Fila 3: Escenario ilustrado cálido -->
+        <div class="stage-wrap" id="stage3dWrap">
+          <div class="play-stage-mount" id="playStageMount"></div>
+          <canvas id="stage3d" class="hidden" aria-label="Escenario 3D opcional"></canvas>
+          <div class="stage-callout" id="stageCallout">¡Bienvenidos a la mesa!</div>
+          <span class="stage-arena-tag" id="stageArenaTag">Patio de Sobremesa</span>
           <div class="stage-timer-track"><div class="stage-timer-fill" id="stageTimerFill"></div></div>
         </div>
 
-        <!-- FILA 4: Tira comprimida de puntajes + Taunts -->
+        <!-- Fila 4: Marcador dual -->
         <div class="docked-score-strip">
           <div class="hud-card active-p1" id="hudCard0">
             <div class="hud-top-row">
@@ -353,49 +161,49 @@
               <span class="hud-score" id="hudScore0">0</span>
             </div>
             <div class="hud-sub-row">
-              <span class="hud-meta" id="hudMeta0">🔥 0</span>
+              <span class="hud-meta" id="hudMeta0">🔥 0 · ✅ 0</span>
               <div class="taunt-mini">
-                <button class="taunt-btn" data-taunt="😏 ¡Fácil!" type="button">😏</button>
-                <button class="taunt-btn" data-taunt="🔥 ¡Racha!" type="button">🔥</button>
+                <button class="taunt-btn" data-taunt="😊 ¡Qué buena!" type="button" aria-label="Qué buena">😊</button>
+                <button class="taunt-btn" data-taunt="🔥 ¡Racha!" type="button" aria-label="Racha">🔥</button>
               </div>
             </div>
           </div>
           <div class="hud-card" id="hudCard1">
             <div class="hud-top-row">
-              <span class="hud-name" id="hudName1">Pregunta</span>
+              <span class="hud-name" id="hudName1">Progreso</span>
               <span class="hud-score" id="hudScore1">1/10</span>
             </div>
             <div class="hud-sub-row">
               <span class="hud-meta" id="hudMeta1">⏱️ 15s</span>
               <div class="taunt-mini">
-                <button class="taunt-btn" data-taunt="⚡ ¡Más rápido!" type="button">⚡</button>
-                <button class="taunt-btn" data-taunt="👑 ¡A ganar!" type="button">👑</button>
+                <button class="taunt-btn" data-taunt="👏 ¡Aplausos!" type="button" aria-label="Aplausos">👏</button>
+                <button class="taunt-btn" data-taunt="☕ ¡Con calma!" type="button" aria-label="Con calma">☕</button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- FILA 5: Protagonista central -->
+        <!-- Fila 5: Tarjeta protagonista de pregunta -->
         <div class="hero-q-card" id="heroQCard">
           <div class="q-header">
-            <span class="badge lv2" id="qCat">Categoría</span>
-            <span class="badge lv1" id="qBadge">Fácil</span>
+            <span class="badge badge-cat" id="qCat">Categoría</span>
+            <span class="badge badge-diff" id="qBadge">Fácil</span>
           </div>
-          <p class="hero-q-text" id="qText">Cargando...</p>
+          <p class="hero-q-text" id="qText">Preparando la primera pregunta...</p>
 
           <div id="melodyBar" class="hidden" style="text-align:center">
-            <button class="btn btn-sm btn-warn" id="btnPlayMelody" type="button">🎵 Reproducir melodía</button>
+            <button class="btn btn-sm btn-honey" id="btnPlayMelody" type="button">🎵 Escuchar melodía</button>
           </div>
 
           <div id="optsGrid" class="opts-grid"></div>
 
-          <div id="auctionPanel" class="ruleta-box hidden">
+          <div id="auctionPanel" class="sub-panel hidden">
             <p class="muted" id="auctionHint">Elige tu apuesta antes de ver la pregunta:</p>
             <div class="row" style="justify-content:center">
-              <button class="btn btn-p1" data-bet="10" type="button">10</button>
-              <button class="btn btn-warn" data-bet="30" type="button">30</button>
+              <button class="btn btn-primary" data-bet="10" type="button">10</button>
+              <button class="btn btn-honey" data-bet="30" type="button">30</button>
               <button class="btn btn-bad" data-bet="60" type="button">60</button>
-              <button class="btn btn-sm" data-bet="double" type="button">⚡ Pasar (×2)</button>
+              <button class="btn btn-soft btn-sm" data-bet="double" type="button">✨ Pasar (×2)</button>
             </div>
           </div>
 
@@ -404,48 +212,49 @@
             <button class="buzzer-btn p2" id="btnBuzz2" type="button">🔔 Timbre P2 (L)</button>
           </div>
 
-          <div id="approxPanel" class="ruleta-box hidden">
+          <div id="approxPanel" class="sub-panel hidden">
             <div class="row" style="width:100%;max-width:340px">
-              <input id="inpApprox" class="pick-input" type="number" inputmode="numeric" placeholder="Tu número..." style="flex:1;min-height:44px;font-size:16px" />
-              <button class="btn btn-p1" id="btnApproxSubmit" type="button" style="min-height:44px">Enviar</button>
+              <input id="inpApprox" class="input" type="number" inputmode="numeric" placeholder="Tu número..." style="flex:1;min-height:46px;font-size:16px" />
+              <button class="btn btn-primary" id="btnApproxSubmit" type="button" style="min-height:46px">Enviar</button>
             </div>
           </div>
 
-          <div id="ruletaPanel" class="ruleta-box hidden">
-            <div class="ruleta-wheel" id="ruletaWheel">🎲 Pulsa Girar Ruleta</div>
-            <button class="btn btn-warn" id="btnSpinRuleta" type="button">🎡 Girar Ruleta</button>
+          <div id="ruletaPanel" class="sub-panel hidden">
+            <div class="ruleta-wheel" id="ruletaWheel">🎡 Pulsa para girar</div>
+            <button class="btn btn-honey" id="btnSpinRuleta" type="button">Girar ruleta</button>
           </div>
 
           <div id="hangPanel" class="hidden">
             <div class="hang-word" id="hangWord"></div>
-            <p class="muted" id="hangClue" style="color:#fde68a;text-align:center;margin:4px 0"></p>
+            <p class="muted" id="hangClue" style="text-align:center;margin:4px 0;font-weight:700"></p>
             <div class="hang-kb" id="hangKb"></div>
           </div>
 
           <div id="simonPanel" class="hidden">
             <div class="simon-grid" id="simonGrid">
-              <button class="simon-pad" data-pad="0" type="button">1 · Cian</button>
-              <button class="simon-pad" data-pad="1" type="button">2 · Coral</button>
-              <button class="simon-pad" data-pad="2" type="button">3 · Oro</button>
-              <button class="simon-pad" data-pad="3" type="button">4 · Verde</button>
+              <button class="simon-pad" data-pad="0" type="button">1 · Barro</button>
+              <button class="simon-pad" data-pad="1" type="button">2 · Salvia</button>
+              <button class="simon-pad" data-pad="2" type="button">3 · Miel</button>
+              <button class="simon-pad" data-pad="3" type="button">4 · Ciruela</button>
             </div>
           </div>
         </div>
 
-        <!-- FILA 6: Comodines y mensaje -->
+        <!-- Fila 6: Mensaje + Comodines -->
         <div class="action-dock">
           <div class="msg-bar" id="msgBar" aria-live="polite"></div>
           <div class="lifelines-row" id="lifelinesBar">
-            <button class="btn btn-sm" id="btnFifty" type="button">✂️ 50/50</button>
-            <button class="btn btn-sm" id="btnPlus" type="button">⏳ +5s</button>
-            <button class="btn btn-sm" id="btnSkip" type="button">⏭️ Saltar</button>
+            <button class="btn btn-sm btn-soft" id="btnFifty" type="button">✂️ 50/50</button>
+            <button class="btn btn-sm btn-soft" id="btnPlus" type="button">⏳ +5s</button>
+            <button class="btn btn-sm btn-soft" id="btnSkip" type="button">⏭️ Saltar</button>
           </div>
         </div>
       </section>
 
-      <!-- ===== PANTALLA RESULTADOS ===== -->
-      <section id="resultsScreen" class="card results-card hidden" aria-label="Resultados">
-        <h2 id="resTitle" style="font-size:clamp(24px,5vw,32px)">¡Partida terminada!</h2>
+      <!-- ===== RESULTADOS / PODIO ===== -->
+      <section id="resultsScreen" class="results-card hidden" aria-label="Resultados de la partida">
+        <div class="res-stage-wrap" id="resStageWrap"></div>
+        <h2 id="resTitle" class="res-title">¡Qué buena ronda!</h2>
         <p class="muted" id="resSub"></p>
         <div class="results-stats">
           <div class="res-box"><span>Puntos</span><b id="resScore">0</b></div>
@@ -453,36 +262,297 @@
           <div class="res-box"><span>Recompensa</span><b id="resReward">+0 XP</b></div>
         </div>
         <div id="resCompareWrap" class="compare-wrap hidden"></div>
-        <div id="resUnlocks" class="quick-chips" style="justify-content:center"></div>
-        <div class="row" style="justify-content:center">
-          <button class="btn btn-lg btn-p1" id="btnReplay" type="button">🔁 Revancha</button>
-          <button class="btn btn-lg btn-warn hidden" id="btnCopyResultUrl" type="button">📤 Copiar enlace con resultado</button>
-          <button class="btn btn-sm" id="btnResMenu" type="button">📋 Menú</button>
-          <button class="btn btn-sm" id="btnShare" type="button">📲 Compartir</button>
+        <div id="resUnlocks" class="chip-row" style="justify-content:center"></div>
+        <div class="res-actions">
+          <button class="btn btn-cta" id="btnReplay" type="button">🔁 Otra ronda</button>
+          <button class="btn btn-honey hidden" id="btnCopyResultUrl" type="button">📤 Copiar enlace de resultado</button>
+          <div class="row" style="justify-content:center;width:100%">
+            <button class="btn btn-sm btn-soft" id="btnResMenu" type="button">🏠 Inicio</button>
+            <button class="btn btn-sm btn-soft" id="btnShare" type="button">📲 Compartir</button>
+          </div>
         </div>
       </section>
+    </div>
+
+    <!-- ===== HOJA 1: PERSONAJES Y NOMBRES ===== -->
+    <div id="charSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="charSheetTitle">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 id="charSheetTitle">Personajes</h2>
+            <p class="muted">Elige tu compañero y tu nombre para la mesa.</p>
+          </div>
+          <div class="row" style="gap:6px;flex-wrap:nowrap">
+            <span class="stars-pill" id="starsBadge">⭐ 160</span>
+            <button class="icon-btn" data-close-sheet="charSheet" type="button" aria-label="Cerrar">✕</button>
+          </div>
+        </div>
+
+        <div class="sheet-body stack">
+          <div class="preview-stage-wrap" id="previewStageWrap">
+            <span class="preview-name-tag" id="previewCharName">Nora</span>
+          </div>
+          <div class="row" style="justify-content:center">
+            <button class="btn btn-sm btn-ok" id="btnPrevWin" type="button">🎉 Celebrar</button>
+            <button class="btn btn-sm btn-soft" id="btnPrevFail" type="button">😅 ¡Ups!</button>
+            <button class="btn btn-sm btn-soft" id="btnRandomPair" type="button">🎲 Al azar</button>
+          </div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Jugador 1</span>
+              <input class="input" id="inpP1" type="text" maxlength="18" value="Cassiel" />
+              <select class="select" id="selChibi1" aria-label="Personaje Jugador 1"></select>
+            </label>
+            <label class="field">
+              <span>Jugador 2</span>
+              <input class="input" id="inpP2" type="text" maxlength="18" value="Luisa" />
+              <select class="select" id="selChibi2" aria-label="Personaje Jugador 2"></select>
+            </label>
+          </div>
+
+          <div class="seg-tabs" id="colTabs">
+            <button class="seg-tab active" data-coltab="chibis" type="button">Personajes (13)</button>
+            <button class="seg-tab" data-coltab="accessories" type="button">Accesorios (7)</button>
+          </div>
+          <div id="colBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HOJA 2: TODOS LOS 26 MODOS ===== -->
+    <div id="modesSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modesSheetTitle">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 id="modesSheetTitle">Todos los modos (<span id="modeCountLabel">26</span>)</h2>
+            <p class="muted">Toca cualquiera para prepararlo en la mesa.</p>
+          </div>
+          <button class="icon-btn" data-close-sheet="modesSheet" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="sheet-body stack">
+          <div class="chip-row" id="modeGroupChips"></div>
+          <div class="all-modes-grid" id="allModesGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HOJA 3: SALA CON AMIGOS (ONLINE POR CÓDIGO) ===== -->
+    <div id="onlineSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onlineSheetTitle">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 id="onlineSheetTitle">Sala con amigos</h2>
+            <p class="muted">Las mismas preguntas por código o enlace.</p>
+          </div>
+          <button class="icon-btn" data-close-sheet="onlineSheet" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="sheet-body stack">
+          <div class="info-banner" id="onlineStatusBanner">
+            Crea una sala y comparte el enlace. Ambos juegan exactamente las mismas preguntas y luego comparan puntajes.
+          </div>
+
+          <div class="grid2">
+            <div class="panel-box stack">
+              <strong class="panel-label">Crear sala</strong>
+              <select class="select" id="selOnRounds" aria-label="Rondas online">
+                <option value="6">6 rondas</option>
+                <option value="10" selected>10 rondas</option>
+                <option value="14">14 rondas</option>
+              </select>
+              <select class="select" id="selOnCat" aria-label="Categoría online"></select>
+              <select class="select" id="selOnDiff" aria-label="Dificultad online">
+                <option value="progresiva">📈 Progresiva</option>
+                <option value="facil">🌱 Fácil</option>
+                <option value="media">✨ Media</option>
+                <option value="dificil">🌶️ Difícil</option>
+              </select>
+              <button class="btn btn-primary" id="btnCreateRoom" type="button">Crear código</button>
+            </div>
+            <div class="panel-box stack">
+              <strong class="panel-label">Unirse con enlace</strong>
+              <input class="input" id="inpJoinCode" type="text" placeholder="Pega código o URL..." aria-label="Código o enlace de sala" />
+              <button class="btn btn-sage" id="btnJoinRoom" type="button">Cargar sala</button>
+              <p id="onlineJoinErr" class="err-inline hidden" role="alert"></p>
+            </div>
+          </div>
+
+          <div id="onlineLobbyCard" class="online-lobby hidden">
+            <div class="row-between">
+              <div>
+                <span class="badge badge-honey" id="lobbyCodeBadge">DC8-XXXXX</span>
+                <strong id="lobbyTitle" style="display:block;margin-top:4px;font-size:15px">Sala lista</strong>
+              </div>
+              <button class="btn btn-sm btn-soft" id="btnCopyRoomLink" type="button">📋 Copiar enlace</button>
+            </div>
+            <p class="muted" id="lobbyMeta"></p>
+            <div id="lobbyRivalBox" class="rival-box hidden"></div>
+            <div class="row">
+              <button class="btn btn-primary" id="btnStartOnline" type="button">¡Jugar este duelo!</button>
+              <button class="btn btn-sm btn-soft" id="btnClearOnline" type="button">Salir</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="group-label">Historial reciente</div>
+            <div id="onlineHistoryList" class="stack" style="gap:6px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== HOJA 4: MENÚ (AJUSTES, PROGRESO Y AYUDA) ===== -->
+    <div id="menuSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="menuSheetTitle">
+      <div class="sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <h2 id="menuSheetTitle">Menú</h2>
+          <button class="icon-btn" data-close-sheet="menuSheet" type="button" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div class="seg-tabs" id="menuTabs">
+          <button class="seg-tab active" data-menutab="settings" type="button">Ajustes</button>
+          <button class="seg-tab" data-menutab="progress" type="button">Progreso</button>
+          <button class="seg-tab" data-menutab="help" type="button">Ayuda</button>
+        </div>
+
+        <div class="sheet-body">
+          <!-- Pestaña Ajustes -->
+          <div id="menuTabSettings" class="stack">
+            <div class="group-label">Partida</div>
+            <div class="grid2">
+              <label class="field">
+                <span>Rondas</span>
+                <select class="select" id="selRounds" aria-label="Rondas">
+                  <option value="6">6 rondas</option>
+                  <option value="10" selected>10 rondas</option>
+                  <option value="14">14 rondas</option>
+                  <option value="20">20 rondas</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Dificultad</span>
+                <select class="select" id="selDiff" aria-label="Dificultad">
+                  <option value="progresiva">📈 Progresiva</option>
+                  <option value="facil">🌱 Fácil</option>
+                  <option value="media">✨ Media</option>
+                  <option value="dificil">🌶️ Difícil</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="group-label">Formato de preguntas</div>
+            <div class="chip-row" id="formatChips"></div>
+
+            <div class="row-between" style="margin-top:4px">
+              <div class="group-label" style="margin:0">Categoría</div>
+              <button class="text-link" id="btnCatAll" type="button">Todas</button>
+            </div>
+            <div class="chip-row" id="catChips"></div>
+            <span class="muted" id="bankTotalLabel"></span>
+
+            <div class="group-label">Tiempo por pregunta</div>
+            <div class="chip-row" id="timeChips">
+              <button class="chip" data-t="10" type="button">10s</button>
+              <button class="chip active" data-t="15" type="button">15s</button>
+              <button class="chip" data-t="20" type="button">20s</button>
+              <button class="chip" data-t="30" type="button">30s</button>
+            </div>
+
+            <div class="group-label">Audio y voz</div>
+            <div class="panel-box stack">
+              <div class="row-between">
+                <span>Audio maestro</span>
+                <button class="btn btn-sm btn-soft" id="btnToggleMute" type="button">ON</button>
+              </div>
+              <label class="slider-row">
+                <span>Música <strong id="musicVolLabel">25%</strong></span>
+                <input type="range" id="musicVolSlider" min="0" max="100" value="25" />
+              </label>
+              <label class="slider-row">
+                <span>Efectos <strong id="sfxVolLabel">55%</strong></span>
+                <input type="range" id="sfxVolSlider" min="0" max="100" value="55" />
+              </label>
+              <div class="chip-row" id="styleRow">
+                <button class="chip" data-style="funk" type="button">🎷 Funk</button>
+                <button class="chip" data-style="chip" type="button">🎹 Alegre</button>
+                <button class="chip" data-style="pop" type="button">☀️ Pop</button>
+                <button class="chip" data-style="retro" type="button">📻 Vintage</button>
+              </div>
+              <label class="row" style="font-size:13px;font-weight:700;cursor:pointer">
+                <input type="checkbox" id="chkTtsMenu" style="accent-color:var(--terracotta);width:17px;height:17px" />
+                Leer preguntas en voz alta
+              </label>
+            </div>
+
+            <div class="group-label">Mesa y ambiente</div>
+            <div id="framesGrid" class="chip-row"></div>
+            <div id="arenasGrid" class="chip-row"></div>
+          </div>
+
+          <!-- Pestaña Progreso -->
+          <div id="menuTabProgress" class="stack hidden">
+            <div id="profileBody"></div>
+            <div class="group-label">Misiones de hoy</div>
+            <div id="missionsBox" class="stack" style="gap:6px"></div>
+            <div class="group-label">Trofeos (<span id="trophyCount">0/12</span>)</div>
+            <div id="trophiesGrid" class="cos-grid"></div>
+            <div class="group-label">Logros (<span id="achCount">0/56</span>)</div>
+            <div id="achGrid" class="chip-row"></div>
+            <div class="group-label">Banco y respaldo</div>
+            <p class="muted" id="bankSummary"></p>
+            <div class="row">
+              <button class="btn btn-sm btn-soft" id="btnExportJson" type="button">⬇️ Exportar progreso</button>
+              <label class="btn btn-sm btn-soft" style="cursor:pointer">
+                ⬆️ Importar JSON
+                <input id="inpImportJson" type="file" accept="application/json" class="hidden" />
+              </label>
+            </div>
+            <p class="muted" id="profileMsg" style="color:var(--terracotta);font-weight:700"></p>
+          </div>
+
+          <!-- Pestaña Ayuda -->
+          <div id="menuTabHelp" class="stack hidden">
+            <div class="panel-box stack">
+              <strong>Cómo jugar Sobremesa</strong>
+              <p class="muted">1. Elige un modo (o quédate en Clásico) y pulsa <b>¡Jugar ahora!</b></p>
+              <p class="muted">2. Responde rápido para ganar puntos extra y mantener tu racha.</p>
+              <p class="muted">3. Usa los comodines <b>50/50</b>, <b>+5s</b> o <b>Saltar</b> cuando lo necesites.</p>
+              <p class="muted">4. Con <b>Sala con amigos</b> generas un enlace único con las mismas preguntas.</p>
+            </div>
+            <div class="panel-box stack">
+              <strong>Atajos en computadora</strong>
+              <p class="muted">Teclas <b>1–4</b> para responder · <b>F</b> 50/50 · <b>T</b> +5s · <b>S</b> saltar · <b>P</b> pausa.</p>
+              <p class="muted">En Duelo de Timbre: <b>A</b> para Jugador 1 y <b>L</b> para Jugador 2.</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Overlay Pasar y Jugar 2P -->
     <div id="handoffOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="handoffTitle">
       <div class="modal">
         <span style="font-size:44px" aria-hidden="true">📱</span>
-        <h2 id="handoffTitle">Pasa el dispositivo</h2>
+        <h2 id="handoffTitle">Pasa el teléfono</h2>
         <p class="muted" id="handoffSub"></p>
-        <button class="btn btn-lg btn-p1" id="btnHandoffReady" type="button">¡Listo, mostrar pregunta!</button>
+        <button class="btn btn-cta" id="btnHandoffReady" type="button">¡Listo, ver pregunta!</button>
       </div>
     </div>
 
     <!-- Modal Pausa -->
     <div id="pauseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <div class="modal">
-        <h2 id="pauseTitle">⏸️ Juego en pausa</h2>
-        <p class="muted">Teclas PC: 1–4 responder · F 50/50 · T +5s · S saltar · P pausa.</p>
-        <button class="btn btn-lg btn-p1" id="btnResume" type="button">▶️ Continuar</button>
-        <button class="btn btn-sm" id="btnPauseQuit" type="button">🏠 Volver al menú</button>
+        <h2 id="pauseTitle">En pausa</h2>
+        <p class="muted">Tómate un sorbo y vuelve cuando quieras.</p>
+        <button class="btn btn-cta" id="btnResume" type="button">Continuar</button>
+        <button class="btn btn-sm btn-soft" id="btnPauseQuit" type="button">Volver al inicio</button>
       </div>
     </div>
 
-    <script type="module" src="./js/app.js?v=8.2"></script>
+    <script type="module" src="./js/app.js?v=9.0"></script>
   </body>
 </html>

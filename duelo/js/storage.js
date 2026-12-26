@@ -5,19 +5,19 @@ export const LEGACY_V7_KEY = 'dueloCulturaV7';
 export const LEGACY_V6_KEYS = ['duelo_cg_show_v5', 'duelo_cg_show_v4'];
 
 export const CHIBIS = [
-  { id: 'nova', name: 'Nova', color: '#22d3ee', accent: '#4ade80', shape: 'antenna', cost: 0, desc: 'Androide neón equilibrada' },
-  { id: 'kaito', name: 'Kaito', color: '#f0abfc', accent: '#fbbf24', shape: 'crown', cost: 0, desc: 'Maestro de duelos arcade' },
-  { id: 'capibara', name: 'Capibara', color: '#b47b4e', accent: '#fde68a', shape: 'ears', cost: 0, desc: 'Clásico v6: zen y veloz' },
-  { id: 'luchador', name: 'Luchador', color: '#ef4444', accent: '#fbbf24', shape: 'horns', cost: 0, desc: 'Clásico v6: ícono del ring' },
-  { id: 'michi', name: 'Michi', color: '#f472b6', accent: '#e0f2fe', shape: 'ears', cost: 80, desc: 'Clásico v6: gato curioso' },
-  { id: 'lomito', name: 'Lomito', color: '#f59e0b', accent: '#fef3c7', shape: 'ears', cost: 80, desc: 'Clásico v6: leal y listo' },
-  { id: 'elote', name: 'Elote', color: '#fde047', accent: '#16a34a', shape: 'plume', cost: 110, desc: 'Clásico v6: con chile y limón' },
-  { id: 'concha', name: 'Concha', color: '#fb923c', accent: '#fef3c7', shape: 'halo', cost: 110, desc: 'Clásico v6: pan dulce legendario' },
-  { id: 'calaverita', name: 'Calaverita', color: '#e2e8f0', accent: '#ec4899', shape: 'crown', cost: 140, desc: 'Clásico v6: azúcar y neón' },
-  { id: 'maya', name: 'Maya', color: '#34d399', accent: '#fbbf24', shape: 'plume', cost: 120, desc: 'Exploradora de culturas' },
-  { id: 'rex', name: 'Rex', color: '#fb7185', accent: '#fde68a', shape: 'horns', cost: 200, desc: 'Retador del Jefe Neón' },
-  { id: 'luna', name: 'Luna', color: '#a78bfa', accent: '#67e8f9', shape: 'ears', cost: 260, desc: 'Estratega del observatorio' },
-  { id: 'jefe', name: 'Jefe Ω', color: '#f59e0b', accent: '#ef4444', shape: 'visor', cost: 400, desc: 'Jefe final desbloqueable' },
+  { id: 'nova', name: 'Nora', color: '#D86840', accent: '#F6E4C8', shape: 'antenna', cost: 0, desc: 'Curiosa y lista para la trivia' },
+  { id: 'kaito', name: 'Mateo', color: '#4A8571', accent: '#F4D58D', shape: 'crown', cost: 0, desc: 'Anfitrión de la sobremesa' },
+  { id: 'capibara', name: 'Capibara', color: '#B57B4C', accent: '#F9E7C4', shape: 'ears', cost: 0, desc: 'Tranquilo, zen y veloz' },
+  { id: 'luchador', name: 'Luchador', color: '#C74B4B', accent: '#E3A336', shape: 'horns', cost: 0, desc: 'Clásico del ring familiar' },
+  { id: 'michi', name: 'Michi', color: '#D98E73', accent: '#FFF3E4', shape: 'ears', cost: 80, desc: 'Gatito curioso de café' },
+  { id: 'lomito', name: 'Lomito', color: '#D99B3D', accent: '#FFF6D8', shape: 'ears', cost: 80, desc: 'Leal y muy buen equipo' },
+  { id: 'elote', name: 'Elote', color: '#E3B63D', accent: '#558B4F', shape: 'plume', cost: 110, desc: 'Con chile, limón y humor' },
+  { id: 'concha', name: 'Concha', color: '#D98A4E', accent: '#FFF4DF', shape: 'halo', cost: 110, desc: 'Pan dulce legendario' },
+  { id: 'calaverita', name: 'Calaverita', color: '#F3ECE2', accent: '#D86840', shape: 'crown', cost: 140, desc: 'Dulce de azúcar y color' },
+  { id: 'maya', name: 'Maya', color: '#448957', accent: '#E3A336', shape: 'plume', cost: 120, desc: 'Exploradora de historias' },
+  { id: 'rex', name: 'Rex', color: '#C96A5B', accent: '#F9E2B3', shape: 'horns', cost: 200, desc: 'Valiente y competitivo' },
+  { id: 'luna', name: 'Luna', color: '#7D6FA3', accent: '#F4D58D', shape: 'ears', cost: 260, desc: 'Observadora de estrellas' },
+  { id: 'jefe', name: 'Don Sabio', color: '#B57B2E', accent: '#C74B4B', shape: 'visor', cost: 400, desc: 'Maestro de la mesa' },
 ];
 
 export const ACCESSORIES = [
@@ -25,33 +25,33 @@ export const ACCESSORIES = [
   { id: 'lentes', name: 'Lentes de sol', cost: 0, icon: '🕶️' },
   { id: 'sombrero', name: 'Sombrero charro', cost: 90, icon: '🤠' },
   { id: 'estetoscopio', name: 'Estetoscopio', cost: 100, icon: '🩺' },
-  { id: 'audifonos', name: 'Audífonos gamer', cost: 120, icon: '🎧' },
-  { id: 'corona', name: 'Corona de fuego', cost: 180, icon: '👑' },
-  { id: 'aureola', name: 'Aureola neón', cost: 150, icon: '😇' },
+  { id: 'audifonos', name: 'Audífonos', cost: 120, icon: '🎧' },
+  { id: 'corona', name: 'Corona dorada', cost: 180, icon: '👑' },
+  { id: 'aureola', name: 'Aureola tibia', cost: 150, icon: '😇' },
 ];
 
 export const BOSSES = [
-  { id: 'dragon', name: 'Dragón Neón', color: '#ef4444', accent: '#fbbf24', hp: 8, icon: '🐉' },
-  { id: 'robot', name: 'Mecha-Bot', color: '#38bdf8', accent: '#f0abfc', hp: 9, icon: '🤖' },
-  { id: 'octopus', name: 'Pulpo Cósmico', color: '#a855f7', accent: '#4ade80', hp: 10, icon: '🐙' },
+  { id: 'dragon', name: 'Dragón de Barro', color: '#C74B4B', accent: '#E3A336', hp: 8, icon: '🐉' },
+  { id: 'robot', name: 'Autómata de Madera', color: '#4A8571', accent: '#F4D58D', hp: 9, icon: '🤖' },
+  { id: 'octopus', name: 'Pulpo Sabio', color: '#7D6FA3', accent: '#D86840', hp: 10, icon: '🐙' },
 ];
 
 export const ARENAS = [
-  { id: 'coliseo', name: 'Coliseo Neón', bg: 0x090418, fog: 0x130833, accent: 0x22d3ee, accent2: 0xf0abfc, cost: 0 },
-  { id: 'observatorio', name: 'Observatorio Astral', bg: 0x04091a, fog: 0x0a1c3f, accent: 0x38bdf8, accent2: 0xa78bfa, cost: 0 },
-  { id: 'azteca', name: 'Templo Dorado', bg: 0x110903, fog: 0x2b1708, accent: 0xfbbf24, accent2: 0x34d399, cost: 100 },
-  { id: 'synthwave', name: 'Pista Synthwave', bg: 0x12031f, fog: 0x2d0a4e, accent: 0xf472b6, accent2: 0x22d3ee, cost: 160 },
-  { id: 'estadio', name: 'Estadio Turbo', bg: 0x04120c, fog: 0x0b2c1e, accent: 0x4ade80, accent2: 0xfde68a, cost: 220 },
-  { id: 'fortaleza', name: 'Fortaleza Jefe', bg: 0x160408, fog: 0x330a14, accent: 0xf87171, accent2: 0xfbbf24, cost: 320 },
+  { id: 'coliseo', name: 'Patio de Sobremesa', bg: 0xf7efe2, fog: 0xefe2cf, accent: 0xd86840, accent2: 0xe3a336, cost: 0 },
+  { id: 'observatorio', name: 'Mirador de Estrellas', bg: 0xeaeff2, fog: 0xdce4ea, accent: 0x4a8571, accent2: 0x7d6fa3, cost: 0 },
+  { id: 'azteca', name: 'Plaza del Sol', bg: 0xf8eed9, fog: 0xeddcb8, accent: 0xe3a336, accent2: 0x448957, cost: 100 },
+  { id: 'synthwave', name: 'Terraza al Atardecer', bg: 0xf9e8e0, fog: 0xf1d4c8, accent: 0xd86840, accent2: 0xc96a5b, cost: 160 },
+  { id: 'estadio', name: 'Kiosco de Feria', bg: 0xe9f2ea, fog: 0xd6e6d8, accent: 0x448957, accent2: 0xe3a336, cost: 220 },
+  { id: 'fortaleza', name: 'Torre de Cantera', bg: 0xf2e8e4, fog: 0xe2d2cc, accent: 0xc74b4b, accent2: 0xd99b3d, cost: 320 },
 ];
 
 export const FRAMES = [
-  { id: 'neon', name: 'Neón Clásico', cost: 0 },
-  { id: 'atardecer', name: 'Atardecer', cost: 80 },
-  { id: 'esmeralda', name: 'Esmeralda', cost: 120 },
-  { id: 'galaxia', name: 'Galaxia', cost: 180 },
-  { id: 'dorado', name: 'Dorado', cost: 240 },
-  { id: 'cyberpunk', name: 'Cyberpunk', cost: 300 },
+  { id: 'neon', name: 'Sobremesa', cost: 0 },
+  { id: 'atardecer', name: 'Barro al Atardecer', cost: 80 },
+  { id: 'esmeralda', name: 'Jardín de Salvia', cost: 120 },
+  { id: 'galaxia', name: 'Café de Noche', cost: 180 },
+  { id: 'dorado', name: 'Miel y Canela', cost: 240 },
+  { id: 'cyberpunk', name: 'Talavera', cost: 300 },
 ];
 
 export const TROPHIES = [
@@ -82,7 +82,7 @@ const ACH_BASE = [
   ['score_500', 'Buen comienzo', '500 pts en una partida', (s) => s.stats.bestScore >= 500],
   ['score_1000', 'Mil puntos', '1,000 pts en una partida', (s) => s.stats.bestScore >= 1000],
   ['score_1500', '1,500 puntos', '1,500 pts en una partida', (s) => s.stats.bestScore >= 1500],
-  ['score_2500', 'Leyenda Neón', '2,500 pts en una partida', (s) => s.stats.bestScore >= 2500],
+  ['score_2500', 'Leyenda de la Mesa', '2,500 pts en una partida', (s) => s.stats.bestScore >= 2500],
   ['correct_10', '10 aciertos', 'Suma 10 respuestas correctas', (s) => s.stats.correct >= 10],
   ['correct_50', '50 aciertos', 'Suma 50 respuestas correctas', (s) => s.stats.correct >= 50],
   ['correct_100', '100 aciertos', 'Suma 100 respuestas correctas', (s) => s.stats.correct >= 100],
@@ -91,24 +91,24 @@ const ACH_BASE = [
   ['mode_relampago', 'Rayo veloz', 'Juega modo Relámpago', (s) => (s.stats.modes.relampago || 0) >= 1],
   ['mode_racha', 'Sin freno', 'Juega Racha Infinita', (s) => (s.stats.modes.racha || 0) >= 1],
   ['mode_supervivencia', 'Superviviente', 'Juega Supervivencia', (s) => (s.stats.modes.supervivencia || 0) >= 1],
-  ['mode_extrema', 'Sin miedo', 'Juega Supervivencia Extrema', (s) => (s.stats.modes.extrema || 0) >= 1],
-  ['mode_duelo', 'Duelista 2P', 'Juega Duelo 2 Jugadores', (s) => (s.stats.modes.duelo || 0) >= 1],
-  ['mode_pasar', 'Pasar y Jugar', 'Juega Pasar y Jugar 2P', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
-  ['mode_coop', 'Equipo unido', 'Juega Cooperativo 2P', (s) => (s.stats.modes.coop_2p || 0) >= 1],
-  ['mode_online', 'Retador Online', 'Juega un duelo por código', (s) => (s.stats.modes.online || 0) >= 1],
-  ['mode_cup', 'Copa Arcade Mix', 'Juega Copa Arcade Mix', (s) => (s.stats.modes.cup || 0) >= 1],
+  ['mode_extrema', 'Sin miedo', 'Juega Nivel Picante', (s) => (s.stats.modes.extrema || 0) >= 1],
+  ['mode_duelo', 'Duelista 2P', 'Juega Duelo 2P', (s) => (s.stats.modes.duelo || 0) >= 1],
+  ['mode_pasar', 'Pasar y Jugar', 'Juega Pasar y Jugar', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
+  ['mode_coop', 'Equipo unido', 'Juega En Equipo 2P', (s) => (s.stats.modes.coop_2p || 0) >= 1],
+  ['mode_online', 'Retador Online', 'Juega una sala con código', (s) => (s.stats.modes.online || 0) >= 1],
+  ['mode_cup', 'Trío de Juegos', 'Juega Trío de Juegos', (s) => (s.stats.modes.cup || 0) >= 1],
   ['mode_school', 'Graduado', 'Juega Escala Escolar', (s) => (s.stats.modes.school || 0) >= 1],
-  ['mode_auction', 'Apostador', 'Juega Apuesta / Subasta', (s) => (s.stats.modes.auction || 0) >= 1],
+  ['mode_auction', 'Apostador', 'Juega Apuesta en Mesa', (s) => (s.stats.modes.auction || 0) >= 1],
   ['mode_buzzer', 'Mano rápida', 'Juega Duelo de Timbre', (s) => (s.stats.modes.buzzer || 0) >= 1],
-  ['mode_steal', 'Maestro del robo', 'Juega Robo / Doble', (s) => (s.stats.modes.steal || 0) >= 1],
+  ['mode_steal', 'Maestro del robo', 'Juega Robo de Turno', (s) => (s.stats.modes.steal || 0) >= 1],
   ['mode_blitz', 'Sprint 60s', 'Juega Ráfaga 60s', (s) => (s.stats.modes.blitz || 0) >= 1],
-  ['mode_bomb', 'Artificiero', 'Juega Bomba Reloj', (s) => (s.stats.modes.bomb || 0) >= 1],
-  ['mode_jefe', 'Frente al Jefe', 'Juega Jefe Final', (s) => (s.stats.modes.jefe || 0) >= 1],
+  ['mode_bomb', 'Precisión bajo presión', 'Juega Reloj de Arena', (s) => (s.stats.modes.bomb || 0) >= 1],
+  ['mode_jefe', 'Frente al Jefe', 'Juega Jefe de la Mesa', (s) => (s.stats.modes.jefe || 0) >= 1],
   ['mode_diario', 'Reto diario', 'Completa un Reto Diario', (s) => s.daily.history.length >= 1],
-  ['mode_ruleta', 'Ruleta afortunada', 'Juega Ruleta Cultural', (s) => (s.stats.modes.ruleta || 0) >= 1],
-  ['mode_ahorcado', 'Ahorcado pro', 'Juega Ahorcado Cultural', (s) => (s.stats.modes.ahorcado || 0) >= 1],
-  ['mode_simon', 'Simón pro', 'Juega Simón Neón', (s) => (s.stats.modes.simon || 0) >= 1],
-  ['mode_basta', 'Basta preciso', 'Juega Basta Precisión', (s) => (s.stats.modes.basta || 0) >= 1],
+  ['mode_ruleta', 'Ruleta afortunada', 'Juega Ruleta de Mesa', (s) => (s.stats.modes.ruleta || 0) >= 1],
+  ['mode_ahorcado', 'Ahorcado pro', 'Juega Ahorcado', (s) => (s.stats.modes.ahorcado || 0) >= 1],
+  ['mode_simon', 'Buen oído', 'Juega Simón Musical', (s) => (s.stats.modes.simon || 0) >= 1],
+  ['mode_basta', 'Basta preciso', 'Juega Basta Rápido', (s) => (s.stats.modes.basta || 0) >= 1],
   ['cat_geo', 'Maestría Geografía', '5 aciertos en Geografía', (s) => (s.stats.categories.Geografía || 0) >= 5],
   ['cat_sci', 'Maestría Ciencia', '5 aciertos en Ciencia', (s) => (s.stats.categories.Ciencia || 0) >= 5],
   ['cat_his', 'Maestría Historia', '5 aciertos en Historia', (s) => (s.stats.categories.Historia || 0) >= 5],
@@ -156,7 +156,7 @@ export function createDefaultState() {
     player1Chibi: 'nova',
     player2Chibi: 'kaito',
     selectedBoss: 'dragon',
-    graphicsMode: '3d',
+    graphicsMode: 'cozy',
     ttsEnabled: false,
     musicStyle: 'funk',
     audio: { muted: false, musicVol: 0.25, sfxVol: 0.55 },
@@ -218,10 +218,10 @@ function mergeDefaults(base, patch) {
   out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
   out.player2Chibi = patch.player2Chibi || 'kaito';
   out.selectedBoss = patch.selectedBoss || 'dragon';
-  out.graphicsMode = patch.graphicsMode === '2d' ? '2d' : '3d';
+  out.graphicsMode = patch.graphicsMode === '3d' ? '3d' : 'cozy';
   out.musicStyle = ['funk', 'chip', 'pop', 'retro'].includes(patch.musicStyle) ? patch.musicStyle : 'funk';
   out.ttsEnabled = Boolean(patch.ttsEnabled);
-  out.recentQuestionIds = Array.isArray(patch.recentQuestionIds) ? patch.recentQuestionIds.slice(-60) : [];
+  out.recentQuestionIds = Array.isArray(patch.recentQuestionIds) ? patch.recentQuestionIds.slice(-120) : [];
   out.onlineHistory = Array.isArray(patch.onlineHistory) ? patch.onlineHistory.slice(0, 10) : [];
   out.achievements = Array.isArray(patch.achievements) ? patch.achievements : [];
   out.trophies = Array.isArray(patch.trophies) ? patch.trophies : [];
@@ -335,7 +335,7 @@ export function saveState(state) {
 export function recordRecentQuestions(state, ids) {
   if (!Array.isArray(ids) || ids.length === 0) return;
   const merged = Array.from(new Set([...(state.recentQuestionIds || []), ...ids]));
-  state.recentQuestionIds = merged.slice(-60);
+  state.recentQuestionIds = merged.slice(-120);
   saveState(state);
 }
 

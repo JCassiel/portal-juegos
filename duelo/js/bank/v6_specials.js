@@ -92,6 +92,125 @@ export const V6_VF = [
     "exp": "Se conoce como placebo abierto.",
     "cat": "Sesgos Cognitivos y Psicología",
     "lv": 4
+  },
+  {
+    "q": "Las fresas son botánicamente bayas.",
+    "a": false,
+    "exp": "Son frutos agregados; ¡el plátano sí es una baya!",
+    "cat": "Gastronomía del Mundo",
+    "lv": 2
+  },
+  {
+    "q": "Un día en Venus dura más que un año en Venus.",
+    "a": true,
+    "exp": "Gira muy despacio sobre su eje (243 días terrestres).",
+    "cat": "Astronomía y Espacio",
+    "lv": 2
+  },
+  {
+    "q": "Los flamencos nacen de color rosa.",
+    "a": false,
+    "exp": "Nacen grises o blancos; se vuelven rosas por su dieta.",
+    "cat": "Animales Chistosos",
+    "lv": 1
+  },
+  {
+    "q": "El chocolate blanco no contiene cacao sólido.",
+    "a": true,
+    "exp": "Se elabora con manteca de cacao, azúcar y leche.",
+    "cat": "Gastronomía del Mundo",
+    "lv": 1
+  },
+  {
+    "q": "La Gran Muralla China es visible a simple vista desde la Luna.",
+    "a": false,
+    "exp": "Es demasiado estrecha para verse a esa distancia.",
+    "cat": "Historia",
+    "lv": 1
+  },
+  {
+    "q": "Los koalas tienen huellas dactilares casi iguales a las humanas.",
+    "a": true,
+    "exp": "Incluso bajo el microscopio cuesta distinguirlas.",
+    "cat": "Biología y Naturaleza",
+    "lv": 2
+  },
+  {
+    "q": "México fue el primer país en cultivar cacao.",
+    "a": true,
+    "exp": "Culturas mesoamericanas lo consumían hace más de 3,000 años.",
+    "cat": "México",
+    "lv": 1
+  },
+  {
+    "q": "El tomate (jitomate) es una fruta desde el punto de vista botánico.",
+    "a": true,
+    "exp": "Crece de la flor de la planta y contiene semillas.",
+    "cat": "Gastronomía del Mundo",
+    "lv": 1
+  },
+  {
+    "q": "Las cebras son blancas con rayas negras.",
+    "a": false,
+    "exp": "Su piel debajo del pelaje es negra, así que son negras con rayas blancas.",
+    "cat": "Animales Chistosos",
+    "lv": 2
+  },
+  {
+    "q": "El ajedrez es más antiguo que la imprenta de Gutenberg.",
+    "a": true,
+    "exp": "El ajedrez nació hacia el siglo VI en la India.",
+    "cat": "Historia",
+    "lv": 1
+  },
+  {
+    "q": "Los camaleones cambian de color principalmente para camuflarse.",
+    "a": false,
+    "exp": "Lo hacen sobre todo por temperatura y estado de ánimo.",
+    "cat": "Biología y Naturaleza",
+    "lv": 2
+  },
+  {
+    "q": "En el espacio no se puede llorar porque las lágrimas no caen.",
+    "a": false,
+    "exp": "Sí salen lágrimas, pero se acumulan en burbujas por la microgravedad.",
+    "cat": "Astronomía y Espacio",
+    "lv": 2
+  },
+  {
+    "q": "El país con más pirámides en el mundo es Egipto.",
+    "a": false,
+    "exp": "Sudán tiene más de 200 pirámides nubias, más que Egipto.",
+    "cat": "Historia",
+    "lv": 2
+  },
+  {
+    "q": "La vainilla es una especie de orquídea.",
+    "a": true,
+    "exp": "Es la única orquídea cultivada masivamente como alimento.",
+    "cat": "México",
+    "lv": 2
+  },
+  {
+    "q": "Los peces dorados solo tienen memoria de 3 segundos.",
+    "a": false,
+    "exp": "Pueden recordar rutinas durante meses.",
+    "cat": "Animales Chistosos",
+    "lv": 1
+  },
+  {
+    "q": "El aguacate es tóxico para muchos animales domésticos.",
+    "a": true,
+    "exp": "Contiene persina, dañina para perros, gatos y aves.",
+    "cat": "Biología y Naturaleza",
+    "lv": 2
+  },
+  {
+    "q": "La Torre Eiffel se construyó pensando en ser permanente.",
+    "a": false,
+    "exp": "Iba a desmontarse tras 20 años; la antena de radio la salvó.",
+    "cat": "Historia",
+    "lv": 1
   }
 ];
 
@@ -290,6 +409,201 @@ export const V6_EMOJIS = [
       "Perú"
     ],
     "ans": 2
+  },
+  {
+    "e": "🎈🏠👴👦",
+    "a": "Up: Una aventura de altura",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Up: Una aventura de altura",
+      "Wall-E",
+      "Buscando a Nemo",
+      "Intensamente"
+    ],
+    "ans": 0
+  },
+  {
+    "e": "🐠🔍🌊",
+    "a": "Buscando a Nemo",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "La Sirenita",
+      "Buscando a Nemo",
+      "Luca",
+      "Tiburón"
+    ],
+    "ans": 1
+  },
+  {
+    "e": "❄️👭⛄",
+    "a": "Frozen",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Valiente",
+      "Enredados",
+      "Frozen",
+      "Moana"
+    ],
+    "ans": 2
+  },
+  {
+    "e": "🐼🥋🍜",
+    "a": "Kung Fu Panda",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Mulán",
+      "Shrek",
+      "Madagascar",
+      "Kung Fu Panda"
+    ],
+    "ans": 3
+  },
+  {
+    "e": "🕷️🧑🗽",
+    "a": "Spider-Man",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Spider-Man",
+      "Batman",
+      "Iron Man",
+      "Superman"
+    ],
+    "ans": 0
+  },
+  {
+    "e": "🤠🚀🧸",
+    "a": "Toy Story",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Monsters, Inc.",
+      "Toy Story",
+      "Cars",
+      "Los Increíbles"
+    ],
+    "ans": 1
+  },
+  {
+    "e": "🍕🏛️🛵",
+    "a": "Italia",
+    "cat": "Geografía",
+    "lv": 1,
+    "opts": [
+      "Grecia",
+      "España",
+      "Italia",
+      "Portugal"
+    ],
+    "ans": 2
+  },
+  {
+    "e": "🦘🪃🏄",
+    "a": "Australia",
+    "cat": "Geografía",
+    "lv": 1,
+    "opts": [
+      "Nueva Zelanda",
+      "Sudáfrica",
+      "Brasil",
+      "Australia"
+    ],
+    "ans": 3
+  },
+  {
+    "e": "🐪🔺☀️",
+    "a": "Egipto",
+    "cat": "Geografía",
+    "lv": 1,
+    "opts": [
+      "Egipto",
+      "Marruecos",
+      "Jordania",
+      "Turquía"
+    ],
+    "ans": 0
+  },
+  {
+    "e": "⚽🌴🎶",
+    "a": "Brasil",
+    "cat": "Geografía",
+    "lv": 1,
+    "opts": [
+      "Argentina",
+      "Brasil",
+      "Colombia",
+      "Cuba"
+    ],
+    "ans": 1
+  },
+  {
+    "e": "🥑🍋🌶️",
+    "a": "Guacamole",
+    "cat": "Gastronomía del Mundo",
+    "lv": 1,
+    "opts": [
+      "Pico de gallo",
+      "Hummus",
+      "Guacamole",
+      "Ceviche"
+    ],
+    "ans": 2
+  },
+  {
+    "e": "☕🥐📰",
+    "a": "Desayuno de café",
+    "cat": "Vida Diaria",
+    "lv": 1,
+    "opts": [
+      "Cena de gala",
+      "Picnic nocturno",
+      "Banquete",
+      "Desayuno de café"
+    ],
+    "ans": 3
+  },
+  {
+    "e": "👑🎤💃",
+    "a": "Queen",
+    "cat": "Música",
+    "lv": 1,
+    "opts": [
+      "Queen",
+      "The Beatles",
+      "ABBA",
+      "Coldplay"
+    ],
+    "ans": 0
+  },
+  {
+    "e": "🐶🚗💛",
+    "a": "Scooby-Doo",
+    "cat": "Cine, Series y Anime",
+    "lv": 1,
+    "opts": [
+      "Tom y Jerry",
+      "Scooby-Doo",
+      "Los Picapiedra",
+      "Snoopy"
+    ],
+    "ans": 1
+  },
+  {
+    "e": "🧱🟡👻",
+    "a": "Pac-Man",
+    "cat": "Videojuegos y Geek",
+    "lv": 1,
+    "opts": [
+      "Tetris",
+      "Space Invaders",
+      "Pac-Man",
+      "Pong"
+    ],
+    "ans": 2
   }
 ];
 
@@ -356,6 +670,83 @@ export const V6_APPROX = [
     "u": "m",
     "cat": "Geografía",
     "lv": 2
+  },
+  {
+    "q": "¿Cuántos minutos tiene un día completo?",
+    "a": 1440,
+    "u": "min",
+    "cat": "Ciencia",
+    "lv": 1
+  },
+  {
+    "q": "¿En qué año llegó el ser humano a la Luna por primera vez?",
+    "a": 1969,
+    "u": "",
+    "cat": "Historia",
+    "lv": 1
+  },
+  {
+    "q": "¿Cuántos estados tiene la República Mexicana?",
+    "a": 32,
+    "u": "entidades",
+    "cat": "México",
+    "lv": 1
+  },
+  {
+    "q": "¿Cuántos kilómetros mide un maratón olímpico (aprox.)?",
+    "a": 42,
+    "u": "km",
+    "cat": "Deporte",
+    "lv": 1
+  },
+  {
+    "q": "¿En qué año nació la plataforma Netflix (servicio de DVD por correo)?",
+    "a": 1997,
+    "u": "",
+    "cat": "Tecnología",
+    "lv": 2
+  },
+  {
+    "q": "¿Cuántos dientes tiene un adulto con las muelas del juicio?",
+    "a": 32,
+    "u": "dientes",
+    "cat": "Medicina y Anatomía",
+    "lv": 1
+  },
+  {
+    "q": "¿Cuántos metros de altura tiene la Torre Eiffel?",
+    "a": 330,
+    "u": "m",
+    "cat": "Geografía",
+    "lv": 2
+  },
+  {
+    "q": "¿Cuántos segundos tarda la luz del Sol en llegar a la Tierra?",
+    "a": 500,
+    "u": "s",
+    "cat": "Astronomía y Espacio",
+    "lv": 2
+  },
+  {
+    "q": "¿En qué año se celebró el primer Mundial de Futbol en Uruguay?",
+    "a": 1930,
+    "u": "",
+    "cat": "Deporte",
+    "lv": 2
+  },
+  {
+    "q": "¿Cuántos grados tiene la suma de ángulos internos de un triángulo?",
+    "a": 180,
+    "u": "°",
+    "cat": "Ciencia",
+    "lv": 1
+  },
+  {
+    "q": "¿Cuántos cuadros tiene un tablero de ajedrez?",
+    "a": 64,
+    "u": "casillas",
+    "cat": "Deporte",
+    "lv": 1
   }
 ];
 

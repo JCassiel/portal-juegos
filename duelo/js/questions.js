@@ -23,14 +23,14 @@ import {
 export { BASTA_CATEGORIES, HOT_POTATO_PROMPTS, V6_APPROX, V6_EMOJIS, V6_MELODY, V6_VF };
 
 export const CATEGORIES = [
-  { id: 'Geografía', label: '🌎 Geografía', color: '#22d3ee', arena: 'observatorio' },
-  { id: 'Ciencia', label: '🔬 Ciencia', color: '#4ade80', arena: 'synthwave' },
-  { id: 'Historia', label: '📜 Historia', color: '#fbbf24', arena: 'coliseo' },
-  { id: 'Arte y Literatura', label: '🎨 Arte y Literatura', color: '#f0abfc', arena: 'observatorio' },
-  { id: 'Cine y Música', label: '🎬 Cine y Música', color: '#fb7185', arena: 'synthwave' },
-  { id: 'Deporte', label: '⚽ Deporte', color: '#a3e635', arena: 'estadio' },
-  { id: 'México', label: '🇲🇽 México', color: '#34d399', arena: 'azteca' },
-  { id: 'Tecnología y Mundo', label: '💻 Tecnología y Mundo', color: '#818cf8', arena: 'fortaleza' },
+  { id: 'Geografía', label: '🌎 Geografía', color: '#3E7C8A', arena: 'observatorio' },
+  { id: 'Ciencia', label: '🔬 Ciencia', color: '#4A8571', arena: 'synthwave' },
+  { id: 'Historia', label: '📜 Historia', color: '#C68A2E', arena: 'coliseo' },
+  { id: 'Arte y Literatura', label: '🎨 Arte y Literatura', color: '#A35E7E', arena: 'observatorio' },
+  { id: 'Cine y Música', label: '🎬 Cine y Música', color: '#D86840', arena: 'synthwave' },
+  { id: 'Deporte', label: '⚽ Deporte', color: '#6E8E46', arena: 'estadio' },
+  { id: 'México', label: '🇲🇽 México', color: '#3B7F62', arena: 'azteca' },
+  { id: 'Tecnología y Mundo', label: '💻 Tecnología y Mundo', color: '#63689B', arena: 'fortaleza' },
 ];
 
 const SOURCES = [
@@ -154,6 +154,16 @@ export const BASTA_ITEMS = [
   { letter: 'I', cat: 'Geografía', prompt: 'Con la I: país más poblado desde 2023', opts: ['Indonesia', 'India', 'Italia', 'Irán'], ans: 1, exp: 'India superó a China en 2023.' },
   { letter: 'Q', cat: 'Música', prompt: 'Con la Q: banda de Bohemian Rhapsody', opts: ['Queen', 'Quiet Riot', 'Quilapayún', 'Quartet'], ans: 0, exp: 'Queen lanzó el tema en 1975.' },
   { letter: 'L', cat: 'Tecnología', prompt: 'Con la L: sistema cuya mascota es Tux', opts: ['Lua', 'Linux', 'Lisp', 'Laravel'], ans: 1, exp: 'Linux es un kernel libre creado en 1991.' },
+  { letter: 'K', cat: 'Geografía', prompt: 'Con la K: capital de Kenia', opts: ['Kampala', 'Kigali', 'Jartum', 'Kenia (Nairobi)'], ans: 3, exp: 'Nairobi es la capital; aquí la pista inicia con K del país Kenia.' },
+  { letter: 'U', cat: 'Geografía', prompt: 'Con la U: país sudamericano cuya capital es Montevideo', opts: ['Uganda', 'Uruguay', 'Ucrania', 'Uzbekistán'], ans: 1, exp: 'Uruguay se ubica entre Argentina y Brasil.' },
+  { letter: 'Z', cat: 'Música', prompt: 'Con la Z: género de bailes y cultura popular con zapateado', opts: ['Zarzuela', 'Zamora', 'Zapateado', 'Zamba'], ans: 2, exp: 'El zapateado es parte esencial de muchos sones mexicanos.' },
+  { letter: 'B', cat: 'México', prompt: 'Con la B: bebida fermentada tradicional de maíz o cacao en Oaxaca', opts: ['Bate', 'Bebida pozol', 'Batey', 'Bomba'], ans: 1, exp: 'El pozol y bebidas de maíz/cacao tienen raíces mesoamericanas.' },
+  { letter: 'P', cat: 'Ciencia', prompt: 'Con la P: planeta más cercano al Sol', opts: ['Plutón', 'Palas', 'Mercurio', 'Polaris'], ans: 2, exp: 'Mercurio orbita más cerca del Sol que cualquier otro planeta.' },
+  { letter: 'C', cat: 'México', prompt: 'Con la C: ciudad maya famosa por su pirámide de Kukulkán', opts: ['Cobá', 'Chichén Itzá', 'Calakmul', 'Comalcalco'], ans: 1, exp: 'Chichén Itzá se encuentra en Yucatán.' },
+  { letter: 'A', cat: 'Arte', prompt: 'Con la A: arquitecto mexicano ganador del Premio Pritzker en 1980', opts: ['Aurelio Nuño', 'Alberto Kalach', 'Agustín Landa', 'Luis Barragán'], ans: 3, exp: 'Luis Barragán ganó el Pritzker en 1980.' },
+  { letter: 'S', cat: 'Ciencia', prompt: 'Con la S: estrella en el centro de nuestro sistema solar', opts: ['Sirio', 'Sol', 'Spica', 'Saturno'], ans: 1, exp: 'El Sol concentra el 99.86% de la masa del sistema solar.' },
+  { letter: 'M', cat: 'Cine', prompt: 'Con la M: estudio japonés famoso por Mi vecino Totoro', opts: ['Miramax', 'MGM', 'Mubi', 'Miyazaki (Ghibli)'], ans: 3, exp: 'Hayao Miyazaki cofundó Studio Ghibli.' },
+  { letter: 'T', cat: 'Deporte', prompt: 'Con la T: deporte de raqueta que se juega sobre césped en Wimbledon', opts: ['Tenis', 'Taekwondo', 'Triatlón', 'Tiro con arco'], ans: 0, exp: 'Wimbledon es el torneo de tenis más antiguo del mundo.' },
 ];
 
 export function hashDateSeed(dateStr) {
@@ -212,7 +222,15 @@ export function pickQuestions({
   if (fresh.length < count) {
     fresh = fresh.concat(shuffle(base.filter((q) => recentSet.has(q.id)), rng));
   }
-  const pool = fresh;
+  const dedup = (arr) => {
+    const seen = new Set();
+    return arr.filter((q) => {
+      if (!q || seen.has(q.id)) return false;
+      seen.add(q.id);
+      return true;
+    });
+  };
+  const pool = dedup(fresh);
 
   if (!progressive) return shuffle(pool, rng).slice(0, Math.min(count, pool.length));
 
@@ -229,5 +247,5 @@ export function pickQuestions({
     const extras = shuffle(pool.filter((q) => !picked.includes(q)), rng);
     picked.push(...extras.slice(0, count - picked.length));
   }
-  return picked.slice(0, count);
+  return dedup(picked).slice(0, count);
 }

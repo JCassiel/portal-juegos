@@ -6,9 +6,9 @@
     <title>Juegos Cassiel</title>
     <meta
       name="description"
-      content="Portal oficial de Juegos Cassiel: entra a Duelo Cultura (26 modos y 1,253 reactivos) o Rancho Dorado (tablero agrícola 3D multijugador)."
+      content="Portal oficial de Juegos Cassiel: entra a Sobremesa (26 modos y más de 1,300 preguntas de trivia) o Rancho Dorado (tablero agrícola 3D multijugador)."
     />
-    <meta name="app-version" content="8.2.1" />
+    <meta name="app-version" content="9.0.0" />
     <meta name="theme-color" content="#060a17" />
     <link rel="canonical" href="https://juegos.cassielrom.com/" />
     <meta property="og:type" content="website" />
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Juegos Cassiel" />
     <meta
       property="og:description"
-      content="Dos juegos independientes listos para jugar desde el navegador: Duelo Cultura y Rancho Dorado."
+      content="Dos juegos independientes listos para jugar desde el navegador: Sobremesa y Rancho Dorado."
     />
     <link
       rel="icon"
@@ -67,124 +67,101 @@
               <svg
                 viewBox="0 0 640 340"
                 role="img"
-                aria-label="Ilustración de la arena cian y coral de Duelo Cultura con dos personajes chibi frente a frente"
+                aria-label="Ilustración cálida de Sobremesa con dos personajes ilustrados frente a frente sobre una mesa de madera"
                 preserveAspectRatio="xMidYMid slice"
               >
                 <defs>
                   <linearGradient id="dueloBg" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#060a17" />
-                    <stop offset="100%" stop-color="#0b1228" />
+                    <stop offset="0%" stop-color="#FBF0DC" />
+                    <stop offset="100%" stop-color="#F0D8BA" />
                   </linearGradient>
                   <radialGradient id="spotCyan" cx="28%" cy="48%" r="42%">
-                    <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28" />
-                    <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
+                    <stop offset="0%" stop-color="#E8956F" stop-opacity="0.28" />
+                    <stop offset="100%" stop-color="#E8956F" stop-opacity="0" />
                   </radialGradient>
                   <radialGradient id="spotCoral" cx="72%" cy="48%" r="42%">
-                    <stop offset="0%" stop-color="#fb7185" stop-opacity="0.26" />
-                    <stop offset="100%" stop-color="#fb7185" stop-opacity="0" />
+                    <stop offset="0%" stop-color="#4A8571" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#4A8571" stop-opacity="0" />
                   </radialGradient>
                   <linearGradient id="stageRim" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#22d3ee" />
-                    <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.85" />
-                    <stop offset="100%" stop-color="#fb7185" />
+                    <stop offset="0%" stop-color="#D86840" />
+                    <stop offset="50%" stop-color="#E3A336" stop-opacity="0.9" />
+                    <stop offset="100%" stop-color="#4A8571" />
                   </linearGradient>
                   <linearGradient id="stageTop" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#131d38" />
-                    <stop offset="100%" stop-color="#0a1024" />
+                    <stop offset="0%" stop-color="#DEAB82" />
+                    <stop offset="100%" stop-color="#C89268" />
                   </linearGradient>
                 </defs>
 
-                <!-- Arena backdrop -->
                 <rect width="640" height="340" fill="url(#dueloBg)" />
                 <rect width="640" height="340" fill="url(#spotCyan)" />
                 <rect width="640" height="340" fill="url(#spotCoral)" />
 
-                <!-- Subtle arena arch rings -->
-                <circle cx="320" cy="186" r="140" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1.5" />
-                <circle cx="320" cy="186" r="188" fill="none" stroke="#22d3ee" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="6 10" />
+                <circle cx="320" cy="186" r="140" fill="none" stroke="#9A6842" stroke-opacity="0.12" stroke-width="1.5" />
+                <circle cx="320" cy="186" r="188" fill="none" stroke="#D86840" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="6 10" />
 
-                <!-- Vertical split line accent -->
-                <line x1="320" y1="24" x2="320" y2="232" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1" />
-
-                <!-- Elevated VS stage platform -->
-                <ellipse cx="320" cy="272" rx="224" ry="44" fill="#040711" opacity="0.9" />
+                <ellipse cx="320" cy="272" rx="224" ry="44" fill="#8A5934" opacity="0.25" />
                 <path
                   d="M96 254 A224 44 0 0 0 544 254 L544 268 A224 44 0 0 1 96 268 Z"
-                  fill="#0b132b"
-                  stroke="#ffffff"
-                  stroke-opacity="0.08"
-                  stroke-width="1"
+                  fill="#A36E45"
                 />
                 <ellipse cx="320" cy="254" rx="224" ry="44" fill="url(#stageTop)" stroke="url(#stageRim)" stroke-width="2.5" />
-                <ellipse cx="320" cy="254" rx="186" ry="32" fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1" />
 
-                <!-- Left Chibi (Cyan) -->
+                <!-- Personaje izquierda: Nora (terracota) -->
                 <g transform="translate(212 184)">
-                  <ellipse cx="0" cy="70" rx="42" ry="11" fill="#22d3ee" opacity="0.22" />
-                  <!-- Antenna -->
-                  <line x1="0" y1="-58" x2="0" y2="-76" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" />
-                  <circle cx="0" cy="-80" r="6.5" fill="#67e8f9" />
-                  <!-- Feet -->
-                  <rect x="-20" y="54" width="16" height="14" rx="7" fill="#0e4a63" />
-                  <rect x="4" y="54" width="16" height="14" rx="7" fill="#0e4a63" />
-                  <!-- Body -->
-                  <rect x="-28" y="14" width="56" height="44" rx="20" fill="#0e7490" stroke="#67e8f9" stroke-width="2.5" />
-                  <circle cx="0" cy="36" r="6" fill="#22d3ee" opacity="0.85" />
-                  <!-- Head -->
-                  <circle cx="0" cy="-18" r="40" fill="#133a52" stroke="#22d3ee" stroke-width="3" />
-                  <!-- Visor -->
-                  <rect x="-27" y="-30" width="54" height="23" rx="11.5" fill="#060a17" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="1.5" />
-                  <!-- Eyes (focused smile) -->
-                  <circle cx="-11" cy="-19" r="5" fill="#67e8f9" />
-                  <circle cx="11" cy="-19" r="5" fill="#67e8f9" />
-                  <circle cx="-9.5" cy="-20.5" r="1.8" fill="#ffffff" />
-                  <circle cx="12.5" cy="-20.5" r="1.8" fill="#ffffff" />
-                  <!-- Soft cheek -->
-                  <ellipse cx="-18" cy="-11" rx="4" ry="2" fill="#22d3ee" opacity="0.35" />
-                  <ellipse cx="18" cy="-11" rx="4" ry="2" fill="#22d3ee" opacity="0.35" />
+                  <ellipse cx="0" cy="70" rx="42" ry="11" fill="#7C4A26" opacity="0.22" />
+                  <line x1="0" y1="-58" x2="0" y2="-76" stroke="#B14E2C" stroke-width="4" stroke-linecap="round" />
+                  <circle cx="0" cy="-80" r="6.5" fill="#E3A336" />
+                  <rect x="-20" y="54" width="16" height="14" rx="7" fill="#B14E2C" />
+                  <rect x="4" y="54" width="16" height="14" rx="7" fill="#B14E2C" />
+                  <rect x="-28" y="14" width="56" height="44" rx="20" fill="#D86840" stroke="#B14E2C" stroke-width="2.5" />
+                  <ellipse cx="0" cy="36" rx="14" ry="11" fill="#F9E6CD" />
+                  <circle cx="0" cy="-18" r="40" fill="#D86840" stroke="#B14E2C" stroke-width="3" />
+                  <ellipse cx="0" cy="-13" rx="27" ry="21" fill="#F9E6CD" />
+                  <circle cx="-11" cy="-18" r="5" fill="#2E2018" />
+                  <circle cx="11" cy="-18" r="5" fill="#2E2018" />
+                  <circle cx="-12.5" cy="-19.5" r="1.8" fill="#FFFDF9" />
+                  <circle cx="9.5" cy="-19.5" r="1.8" fill="#FFFDF9" />
+                  <path d="M-7 -6 Q0 0 7 -6" stroke="#2E2018" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <ellipse cx="-18" cy="-10" rx="4.5" ry="2.5" fill="#E88F7A" opacity="0.7" />
+                  <ellipse cx="18" cy="-10" rx="4.5" ry="2.5" fill="#E88F7A" opacity="0.7" />
                 </g>
 
-                <!-- Right Chibi (Coral) -->
+                <!-- Personaje derecha: Mateo (salvia) -->
                 <g transform="translate(428 184)">
-                  <ellipse cx="0" cy="70" rx="42" ry="11" fill="#fb7185" opacity="0.22" />
-                  <!-- Crown -->
+                  <ellipse cx="0" cy="70" rx="42" ry="11" fill="#7C4A26" opacity="0.22" />
                   <polygon
                     points="-18,-52 -12,-74 0,-60 12,-74 18,-52"
-                    fill="#fbbf24"
-                    stroke="#92400e"
+                    fill="#E3A336"
+                    stroke="#9B6A18"
                     stroke-width="2"
                     stroke-linejoin="round"
                   />
-                  <!-- Feet -->
-                  <rect x="-20" y="54" width="16" height="14" rx="7" fill="#6e1d35" />
-                  <rect x="4" y="54" width="16" height="14" rx="7" fill="#6e1d35" />
-                  <!-- Body -->
-                  <rect x="-28" y="14" width="56" height="44" rx="20" fill="#be123c" stroke="#fda4af" stroke-width="2.5" />
-                  <polygon points="0,29 7,36 0,43 -7,36" fill="#fbbf24" opacity="0.95" />
-                  <!-- Head -->
-                  <circle cx="0" cy="-18" r="40" fill="#4c162b" stroke="#fb7185" stroke-width="3" />
-                  <!-- Visor -->
-                  <rect x="-27" y="-30" width="54" height="23" rx="11.5" fill="#060a17" stroke="#fb7185" stroke-opacity="0.45" stroke-width="1.5" />
-                  <!-- Eyes -->
-                  <circle cx="-11" cy="-19" r="5" fill="#fda4af" />
-                  <circle cx="11" cy="-19" r="5" fill="#fda4af" />
-                  <circle cx="-9.5" cy="-20.5" r="1.8" fill="#ffffff" />
-                  <circle cx="12.5" cy="-20.5" r="1.8" fill="#ffffff" />
-                  <!-- Soft cheek -->
-                  <ellipse cx="-18" cy="-11" rx="4" ry="2" fill="#fb7185" opacity="0.35" />
-                  <ellipse cx="18" cy="-11" rx="4" ry="2" fill="#fb7185" opacity="0.35" />
+                  <rect x="-20" y="54" width="16" height="14" rx="7" fill="#336252" />
+                  <rect x="4" y="54" width="16" height="14" rx="7" fill="#336252" />
+                  <rect x="-28" y="14" width="56" height="44" rx="20" fill="#4A8571" stroke="#336252" stroke-width="2.5" />
+                  <ellipse cx="0" cy="36" rx="14" ry="11" fill="#EAF3EC" />
+                  <circle cx="0" cy="-18" r="40" fill="#4A8571" stroke="#336252" stroke-width="3" />
+                  <ellipse cx="0" cy="-13" rx="27" ry="21" fill="#EAF3EC" />
+                  <circle cx="-11" cy="-18" r="5" fill="#2E2018" />
+                  <circle cx="11" cy="-18" r="5" fill="#2E2018" />
+                  <circle cx="-12.5" cy="-19.5" r="1.8" fill="#FFFDF9" />
+                  <circle cx="9.5" cy="-19.5" r="1.8" fill="#FFFDF9" />
+                  <path d="M-7 -6 Q0 0 7 -6" stroke="#2E2018" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <ellipse cx="-18" cy="-10" rx="4.5" ry="2.5" fill="#E8A592" opacity="0.7" />
+                  <ellipse cx="18" cy="-10" rx="4.5" ry="2.5" fill="#E8A592" opacity="0.7" />
                 </g>
 
-                <!-- Central VS badge -->
+                <!-- Sello central -->
                 <g transform="translate(320 158)">
-                  <circle cx="0" cy="0" r="34" fill="#060a17" fill-opacity="0.72" />
-                  <circle cx="0" cy="0" r="28" fill="#0f162e" stroke="#fbbf24" stroke-width="2.5" />
+                  <circle cx="0" cy="0" r="30" fill="#FFFDF9" stroke="#E3A336" stroke-width="3" />
                   <text
                     x="0"
                     y="7"
                     text-anchor="middle"
-                    fill="#fbbf24"
-                    font-size="20"
+                    fill="#D86840"
+                    font-size="18"
                     font-weight="800"
                     letter-spacing="0.04em"
                     font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
@@ -193,28 +170,27 @@
                   </text>
                 </g>
 
-                <!-- Minimal accent sparks -->
-                <circle cx="104" cy="86" r="3.5" fill="#22d3ee" opacity="0.7" />
-                <circle cx="146" cy="58" r="2" fill="#67e8f9" opacity="0.55" />
-                <circle cx="536" cy="90" r="3.5" fill="#fb7185" opacity="0.7" />
-                <circle cx="496" cy="60" r="2" fill="#fbbf24" opacity="0.65" />
+                <circle cx="104" cy="86" r="4" fill="#E3A336" opacity="0.65" />
+                <circle cx="146" cy="58" r="2.5" fill="#D86840" opacity="0.5" />
+                <circle cx="536" cy="90" r="4" fill="#4A8571" opacity="0.55" />
+                <circle cx="496" cy="60" r="2.5" fill="#E3A336" opacity="0.6" />
               </svg>
             </div>
 
             <div class="card-body">
-              <h2 id="duelo-title">Duelo Cultura</h2>
+              <h2 id="duelo-title">Sobremesa</h2>
               <p class="card-desc">
-                Trivia competitiva en arena con 5 formatos, 13 chibis 3D y salas rápidas por código.
+                Trivia cálida para jugar entre amigos y familia, con 13 personajes ilustrados y salas rápidas por código.
               </p>
 
-              <ul class="chips" aria-label="Características de Duelo Cultura">
+              <ul class="chips" aria-label="Características de Sobremesa">
                 <li class="chip">26 modos</li>
-                <li class="chip">1,253 reactivos</li>
+                <li class="chip">+1,300 preguntas</li>
                 <li class="chip">2P local y online</li>
               </ul>
 
               <a class="cta cta-duelo" href="https://duelo.cassielrom.com">
-                <span>Jugar Duelo Cultura</span>
+                <span>Jugar Sobremesa</span>
                 <span class="cta-arrow" aria-hidden="true">→</span>
               </a>
             </div>
