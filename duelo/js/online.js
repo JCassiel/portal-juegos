@@ -1,6 +1,5 @@
 // Duelo Online por Código / Enlace (Determinista Asíncrono) + sonda opcional para KV /api/rooms.
-// No simula tiempo real: cuando el binding KV DUELO_ROOMS no existe en Cloudflare Pages,
-// el duelo funciona con semilla determinista compartible por código y enlace ?sala=...&r=...
+// Códigos nuevos usan prefijo CHP-; mantiene compatibilidad total con enlaces DC8- heredados.
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -23,7 +22,7 @@ function b64urlDecode(str) {
 export function generateRoomId() {
   const bytes = new Uint8Array(5);
   crypto.getRandomValues(bytes);
-  let out = 'DC8-';
+  let out = 'CHP-';
   for (let i = 0; i < 5; i++) {
     out += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   }
@@ -36,6 +35,7 @@ export function encodeRoomConfig(config) {
     n: Number(config.rounds) || 10,
     c: config.cat || '',
     d: config.diff || 'progresiva',
+    f: config.format || 'classic',
     s: Number(config.seed) || Math.floor(Math.random() * 0xffffffff),
     h: String(config.hostName || 'Anfitrión').slice(0, 18),
     a: String(config.hostChibi || 'nova').slice(0, 16),
@@ -44,15 +44,22 @@ export function encodeRoomConfig(config) {
 }
 
 export function decodeRoomConfig(token) {
-  const parsed = JSON.parse(b64urlDecode(token));
-  if (!parsed || typeof parsed !== 'object' || !parsed.s) {
-    throw new Error('Código de sala inválido.');
+  let parsed;
+  try {
+    parsed = JSON.parse(b64urlDecode(token));
+  } catch {
+    throw new Error('Código o enlace no válido.');
   }
+  if (!parsed || typeof parsed !== 'object' || !parsed.s) {
+    throw new Error('Código o enlace no válido.');
+  }
+  const fmt = ['classic', 'mix', 'vf', 'emojis'].includes(parsed.f) ? parsed.f : 'classic';
   return {
-    code: String(parsed.k || 'DC8-SALA'),
+    code: String(parsed.k || 'CHP-SALA'),
     rounds: Math.max(4, Math.min(20, Number(parsed.n) || 10)),
     cat: String(parsed.c || ''),
     diff: String(parsed.d || 'progresiva'),
+    format: fmt,
     seed: Number(parsed.s) >>> 0,
     hostName: String(parsed.h || 'Anfitrión').slice(0, 18),
     hostChibi: String(parsed.a || 'nova').slice(0, 16),

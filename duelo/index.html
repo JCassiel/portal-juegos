@@ -3,25 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="9.0.0" />
-    <title>Sobremesa · Trivia y duelos entre amigos</title>
+    <meta name="app-version" content="10.0.0" />
+    <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
-      content="Sobremesa es un juego cálido de trivia y duelos entre amigos y familia. 26 modos, más de 1,300 preguntas, 13 personajes ilustrados y salas rápidas por código."
+      content="Chispazo es un duelo cálido y vibrante de trivia y retos entre amigos y familia. 30 modos, más de 1,700 reactivos verificados, 16 personajes ilustrados y salas rápidas por código."
     />
-    <meta name="theme-color" content="#FBF6EE" />
+    <meta name="theme-color" content="#D86840" />
     <link rel="canonical" href="https://duelo.cassielrom.com/" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://duelo.cassielrom.com/" />
-    <meta property="og:title" content="Sobremesa · Trivia y duelos entre amigos" />
+    <meta property="og:title" content="Chispazo · Duelo de trivia y retos entre amigos" />
     <meta
       property="og:description"
-      content="Siéntate a la mesa: 26 modos de trivia y minijuegos, 13 personajes animados, 2 jugadores local y salas online por código."
+      content="Enciende la mesa con Chispazo: 30 modos de trivia y duelos, 9 categorías, 16 personajes animados, cosméticos desbloqueables y salas por código."
     />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FBF6EE'/%3E%3Ccircle cx='32' cy='34' r='20' fill='%23D86840'/%3E%3Cpath d='M22 31h20a10 10 0 0 1-20 0z' fill='%23FFFDF9'/%3E%3Cpath d='M42 32h3a4 4 0 0 1 0 8h-4' fill='none' stroke='%23FFFDF9' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='18' r='4' fill='%23E3A336'/%3E%3C/svg%3E"
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Chispazo · Duelo de trivia y retos" />
+    <meta
+      name="twitter:description"
+      content="30 modos de trivia y duelos, más de 1,700 reactivos, 16 personajes animados y salas por código."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/duelo.css?v=9.0" />
+    <link rel="stylesheet" href="./css/duelo.css?v=10.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -38,17 +42,20 @@
     <div class="app">
       <!-- ===== TOPBAR MINIMALISTA ===== -->
       <header class="topbar">
-        <a class="brand" href="https://juegos.cassielrom.com/" aria-label="Sobremesa — Volver a Juegos Cassiel">
+        <a class="brand" href="https://juegos.cassielrom.com/" aria-label="Chispazo — Volver a Juegos Cassiel">
           <div class="brand-logo" aria-hidden="true">
             <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
-              <path d="M9 17h15a7.5 7.5 0 0 1-15 0z" fill="#FFFDF9" />
-              <path d="M24 18.5h2a3 3 0 0 1 0 6h-2.5" stroke="#FFFDF9" stroke-width="2.2" stroke-linecap="round" />
-              <path d="M13 11.5c0-2 2-2 2-4M18 12c0-2 2-2 2-4" stroke="#F6E4C8" stroke-width="2" stroke-linecap="round" />
+              <path
+                d="M18 4 C19.2 12.2 23.8 16.8 32 18 C23.8 19.2 19.2 23.8 18 32 C16.8 23.8 12.2 19.2 4 18 C12.2 16.8 16.8 12.2 18 4 Z"
+                fill="#FFFDF5"
+              />
+              <circle cx="18" cy="18" r="3.4" fill="#E3A336" />
+              <circle cx="27.5" cy="8.5" r="2.2" fill="#F7D983" />
             </svg>
           </div>
           <div class="brand-copy">
-            <h1>Sobremesa</h1>
-            <p>Trivia entre amigos</p>
+            <h1>Chispazo</h1>
+            <p>Duelo de trivia y retos</p>
           </div>
         </a>
         <div class="topbar-actions">
@@ -60,7 +67,7 @@
         </div>
       </header>
 
-      <!-- ===== PANTALLA PRINCIPAL: CLARA Y COZY ===== -->
+      <!-- ===== PANTALLA PRINCIPAL: CLARA, COZY Y VIVA ===== -->
       <main id="viewPlay" class="home-view">
         <div id="resumeBanner" class="resume-banner hidden">
           <div class="resume-copy">
@@ -74,13 +81,14 @@
         </div>
 
         <section class="hero-card" aria-label="Escenario principal">
-          <div class="hero-stage-wrap" id="menuStageWrap"></div>
+          <div class="hero-stage-wrap" id="menuStageWrap" role="button" tabindex="0" aria-label="Toca al personaje para saludarlo"></div>
           <div class="hero-player-bar">
-            <button class="char-pill" id="btnOpenCharSheet" type="button" aria-label="Elegir personajes y nombres">
+            <button class="char-pill" id="btnOpenCharSheet" type="button" aria-label="Elegir personajes, accesorios y celebraciones">
               <span class="char-pill-avatar" id="heroCharAvatar"></span>
               <span class="char-pill-text">
                 <strong id="heroCharLabel">Cassiel · Nora</strong>
-                <small id="heroCharSub">Cambiar personaje o rival</small>
+                <small id="heroCharSub">Nivel 1 · Chispa Novata</small>
+                <span class="mini-xp-track" aria-hidden="true"><i id="heroXpFill" style="width:0%"></i></span>
               </span>
               <span class="char-pill-caret" aria-hidden="true">›</span>
             </button>
@@ -93,7 +101,7 @@
             <span>¡Jugar ahora!</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
-          <p class="start-summary" id="startSummary">Clásico · 10 preguntas · Todas las categorías</p>
+          <p class="start-summary" id="startSummary">Clásico · 10 rondas · Todas las categorías</p>
         </section>
 
         <!-- Sub-opciones contextuales (solo visibles si el modo elegido lo requiere) -->
@@ -109,7 +117,7 @@
         <section class="modes-section" aria-labelledby="featuredModesTitle">
           <div class="section-head">
             <h2 id="featuredModesTitle">Elige cómo jugar</h2>
-            <button class="text-link" id="btnAllModes" type="button">Ver los 26 modos →</button>
+            <button class="text-link" id="btnAllModes" type="button">Ver los 30 modos →</button>
           </div>
           <div class="featured-grid" id="featuredModesGrid"></div>
         </section>
@@ -123,14 +131,14 @@
             <button class="slim-pill" id="btnExitGame" type="button">← Salir</button>
             <button class="slim-icon" id="btnPauseGame" type="button" title="Pausar" aria-label="Pausar">⏸</button>
           </div>
-          <div class="slim-mode-pill" id="stageModePill">☕ Clásico • 1/10</div>
+          <div class="slim-mode-pill" id="stageModePill">⚡ Clásico • 1/10</div>
           <div class="slim-right">
             <button class="slim-icon" id="btnTtsGame" type="button" title="Voz alta" aria-label="Voz alta">🎙️</button>
             <button class="slim-icon" id="btnMusicGame" type="button" title="Sonido" aria-label="Sonido">🔊</button>
           </div>
         </div>
 
-        <!-- Fila 2: Tira contextual (Jefe / Carrera / Turno / Papa) -->
+        <!-- Fila 2: Tira contextual (Jefe / Carrera / Turno / Escalera / Papa) -->
         <div class="mode-strip hidden" id="modeStrip">
           <span id="modeStripLabel">🐉 Dragón de Barro</span>
           <div class="boss-hp-track hidden" id="bossHpWrap">
@@ -141,6 +149,7 @@
             <div class="race-lane"><div class="race-bar-fill" id="raceBarA" style="width:0%"></div></div>
             <div class="race-lane"><div class="race-bar-fill rival" id="raceBarB" style="width:0%"></div></div>
           </div>
+          <button class="btn btn-sm btn-honey hidden" id="btnBankEscalera" type="button">💰 Asegurar 0</button>
           <span id="modeStripRight" class="strip-right"></span>
         </div>
 
@@ -148,8 +157,9 @@
         <div class="stage-wrap" id="stage3dWrap">
           <div class="play-stage-mount" id="playStageMount"></div>
           <canvas id="stage3d" class="hidden" aria-label="Escenario 3D opcional"></canvas>
-          <div class="stage-callout" id="stageCallout">¡Bienvenidos a la mesa!</div>
-          <span class="stage-arena-tag" id="stageArenaTag">Patio de Sobremesa</span>
+          <div class="stage-callout" id="stageCallout">¡Bienvenidos a Chispazo!</div>
+          <div class="score-popup-layer" id="scorePopupLayer" aria-hidden="true"></div>
+          <span class="stage-arena-tag" id="stageArenaTag">Patio Chispazo</span>
           <div class="stage-timer-track"><div class="stage-timer-fill" id="stageTimerFill"></div></div>
         </div>
 
@@ -163,8 +173,8 @@
             <div class="hud-sub-row">
               <span class="hud-meta" id="hudMeta0">🔥 0 · ✅ 0</span>
               <div class="taunt-mini">
-                <button class="taunt-btn" data-taunt="😊 ¡Qué buena!" type="button" aria-label="Qué buena">😊</button>
-                <button class="taunt-btn" data-taunt="🔥 ¡Racha!" type="button" aria-label="Racha">🔥</button>
+                <button class="taunt-btn" data-side="left" data-taunt="😊 ¡Qué buena!" type="button" aria-label="Reaccionar qué buena">😊</button>
+                <button class="taunt-btn" data-side="left" data-taunt="🔥 ¡Racha!" type="button" aria-label="Reaccionar racha">🔥</button>
               </div>
             </div>
           </div>
@@ -176,8 +186,8 @@
             <div class="hud-sub-row">
               <span class="hud-meta" id="hudMeta1">⏱️ 15s</span>
               <div class="taunt-mini">
-                <button class="taunt-btn" data-taunt="👏 ¡Aplausos!" type="button" aria-label="Aplausos">👏</button>
-                <button class="taunt-btn" data-taunt="☕ ¡Con calma!" type="button" aria-label="Con calma">☕</button>
+                <button class="taunt-btn" data-side="right" data-taunt="👏 ¡Aplausos!" type="button" aria-label="Reaccionar aplausos">👏</button>
+                <button class="taunt-btn" data-side="right" data-taunt="⚡ ¡Vamos!" type="button" aria-label="Reaccionar vamos">⚡</button>
               </div>
             </div>
           </div>
@@ -187,7 +197,7 @@
         <div class="hero-q-card" id="heroQCard">
           <div class="q-header">
             <span class="badge badge-cat" id="qCat">Categoría</span>
-            <span class="badge badge-diff" id="qBadge">Fácil</span>
+            <span class="badge badge-diff d1" id="qBadge">Fácil</span>
           </div>
           <p class="hero-q-text" id="qText">Preparando la primera pregunta...</p>
 
@@ -240,13 +250,21 @@
           </div>
         </div>
 
-        <!-- Fila 6: Mensaje + Comodines -->
+        <!-- Fila 6: Mensaje + botón Siguiente + Comodines / Poderes tácticos -->
         <div class="action-dock">
-          <div class="msg-bar" id="msgBar" aria-live="polite"></div>
+          <div class="msg-row">
+            <div class="msg-bar" id="msgBar" aria-live="polite"></div>
+            <button class="btn btn-sm btn-primary hidden" id="btnNextQuick" type="button">Siguiente →</button>
+          </div>
           <div class="lifelines-row" id="lifelinesBar">
             <button class="btn btn-sm btn-soft" id="btnFifty" type="button">✂️ 50/50</button>
             <button class="btn btn-sm btn-soft" id="btnPlus" type="button">⏳ +5s</button>
             <button class="btn btn-sm btn-soft" id="btnSkip" type="button">⏭️ Saltar</button>
+          </div>
+          <div class="lifelines-row hidden" id="tacticalBar">
+            <button class="btn btn-sm btn-soft" id="btnTacShield" type="button">🛡️ Escudo</button>
+            <button class="btn btn-sm btn-honey" id="btnTacDouble" type="button">✨ Doble ×2</button>
+            <button class="btn btn-sm btn-soft" id="btnTacTime" type="button">❄️ +5s</button>
           </div>
         </div>
       </section>
@@ -254,7 +272,7 @@
       <!-- ===== RESULTADOS / PODIO ===== -->
       <section id="resultsScreen" class="results-card hidden" aria-label="Resultados de la partida">
         <div class="res-stage-wrap" id="resStageWrap"></div>
-        <h2 id="resTitle" class="res-title">¡Qué buena ronda!</h2>
+        <h2 id="resTitle" class="res-title">¡Qué chispazo!</h2>
         <p class="muted" id="resSub"></p>
         <div class="results-stats">
           <div class="res-box"><span>Puntos</span><b id="resScore">0</b></div>
@@ -264,7 +282,8 @@
         <div id="resCompareWrap" class="compare-wrap hidden"></div>
         <div id="resUnlocks" class="chip-row" style="justify-content:center"></div>
         <div class="res-actions">
-          <button class="btn btn-cta" id="btnReplay" type="button">🔁 Otra ronda</button>
+          <button class="btn btn-cta" id="btnReplay" type="button">🔁 Revancha</button>
+          <button class="btn btn-honey" id="btnChallengeFriend" type="button">⚡ Retar a un amigo</button>
           <button class="btn btn-honey hidden" id="btnCopyResultUrl" type="button">📤 Copiar enlace de resultado</button>
           <div class="row" style="justify-content:center;width:100%">
             <button class="btn btn-sm btn-soft" id="btnResMenu" type="button">🏠 Inicio</button>
@@ -274,14 +293,14 @@
       </section>
     </div>
 
-    <!-- ===== HOJA 1: PERSONAJES Y NOMBRES ===== -->
+    <!-- ===== HOJA 1: PERSONAJES Y COLECCIÓN ===== -->
     <div id="charSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="charSheetTitle">
       <div class="sheet">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <div>
-            <h2 id="charSheetTitle">Personajes</h2>
-            <p class="muted">Elige tu compañero y tu nombre para la mesa.</p>
+            <h2 id="charSheetTitle">Colección</h2>
+            <p class="muted">Personajes, accesorios y efectos de celebración.</p>
           </div>
           <div class="row" style="gap:6px;flex-wrap:nowrap">
             <span class="stars-pill" id="starsBadge">⭐ 160</span>
@@ -289,7 +308,7 @@
           </div>
         </div>
 
-        <div class="sheet-body stack">
+        <div class="sheet-body stack" id="charSheetBody">
           <div class="preview-stage-wrap" id="previewStageWrap">
             <span class="preview-name-tag" id="previewCharName">Nora</span>
           </div>
@@ -313,26 +332,27 @@
           </div>
 
           <div class="seg-tabs" id="colTabs">
-            <button class="seg-tab active" data-coltab="chibis" type="button">Personajes (13)</button>
-            <button class="seg-tab" data-coltab="accessories" type="button">Accesorios (7)</button>
+            <button class="seg-tab active" data-coltab="chibis" type="button">Personajes (16)</button>
+            <button class="seg-tab" data-coltab="accessories" type="button">Accesorios (11)</button>
+            <button class="seg-tab" data-coltab="celebrations" type="button">Efectos (5)</button>
           </div>
           <div id="colBody"></div>
         </div>
       </div>
     </div>
 
-    <!-- ===== HOJA 2: TODOS LOS 26 MODOS ===== -->
+    <!-- ===== HOJA 2: TODOS LOS 30 MODOS ===== -->
     <div id="modesSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modesSheetTitle">
       <div class="sheet">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <div>
-            <h2 id="modesSheetTitle">Todos los modos (<span id="modeCountLabel">26</span>)</h2>
+            <h2 id="modesSheetTitle">Todos los modos (<span id="modeCountLabel">30</span>)</h2>
             <p class="muted">Toca cualquiera para prepararlo en la mesa.</p>
           </div>
           <button class="icon-btn" data-close-sheet="modesSheet" type="button" aria-label="Cerrar">✕</button>
         </div>
-        <div class="sheet-body stack">
+        <div class="sheet-body stack" id="modesSheetBody">
           <div class="chip-row" id="modeGroupChips"></div>
           <div class="all-modes-grid" id="allModesGrid"></div>
         </div>
@@ -350,9 +370,9 @@
           </div>
           <button class="icon-btn" data-close-sheet="onlineSheet" type="button" aria-label="Cerrar">✕</button>
         </div>
-        <div class="sheet-body stack">
+        <div class="sheet-body stack" id="onlineSheetBody">
           <div class="info-banner" id="onlineStatusBanner">
-            Crea una sala y comparte el enlace. Ambos juegan exactamente las mismas preguntas y luego comparan puntajes.
+            Comprobando estado del servidor de salas...
           </div>
 
           <div class="grid2">
@@ -362,6 +382,12 @@
                 <option value="6">6 rondas</option>
                 <option value="10" selected>10 rondas</option>
                 <option value="14">14 rondas</option>
+              </select>
+              <select class="select" id="selOnFormat" aria-label="Formato online">
+                <option value="classic">☕ Clásico (4 opciones)</option>
+                <option value="mix">✨ Mix Chispazo</option>
+                <option value="vf">✅ Verdadero / Falso</option>
+                <option value="emojis">😎 Emojis</option>
               </select>
               <select class="select" id="selOnCat" aria-label="Categoría online"></select>
               <select class="select" id="selOnDiff" aria-label="Dificultad online">
@@ -383,10 +409,10 @@
           <div id="onlineLobbyCard" class="online-lobby hidden">
             <div class="row-between">
               <div>
-                <span class="badge badge-honey" id="lobbyCodeBadge">DC8-XXXXX</span>
+                <span class="badge badge-honey" id="lobbyCodeBadge">CHP-XXXXX</span>
                 <strong id="lobbyTitle" style="display:block;margin-top:4px;font-size:15px">Sala lista</strong>
               </div>
-              <button class="btn btn-sm btn-soft" id="btnCopyRoomLink" type="button">📋 Copiar enlace</button>
+              <button class="btn btn-sm btn-soft" id="btnCopyRoomLink" type="button">📋 Compartir enlace</button>
             </div>
             <p class="muted" id="lobbyMeta"></p>
             <div id="lobbyRivalBox" class="rival-box hidden"></div>
@@ -419,7 +445,7 @@
           <button class="seg-tab" data-menutab="help" type="button">Ayuda</button>
         </div>
 
-        <div class="sheet-body">
+        <div class="sheet-body" id="menuSheetBody">
           <!-- Pestaña Ajustes -->
           <div id="menuTabSettings" class="stack">
             <div class="group-label">Partida</div>
@@ -462,7 +488,7 @@
               <button class="chip" data-t="30" type="button">30s</button>
             </div>
 
-            <div class="group-label">Audio y voz</div>
+            <div class="group-label">Audio, voz y vibración</div>
             <div class="panel-box stack">
               <div class="row-between">
                 <span>Audio maestro</span>
@@ -486,9 +512,13 @@
                 <input type="checkbox" id="chkTtsMenu" style="accent-color:var(--terracotta);width:17px;height:17px" />
                 Leer preguntas en voz alta
               </label>
+              <label class="row" style="font-size:13px;font-weight:700;cursor:pointer">
+                <input type="checkbox" id="chkHapticsMenu" style="accent-color:var(--terracotta);width:17px;height:17px" checked />
+                Vibración táctil en móvil
+              </label>
             </div>
 
-            <div class="group-label">Mesa y ambiente</div>
+            <div class="group-label">Temas y escenarios</div>
             <div id="framesGrid" class="chip-row"></div>
             <div id="arenasGrid" class="chip-row"></div>
           </div>
@@ -498,9 +528,18 @@
             <div id="profileBody"></div>
             <div class="group-label">Misiones de hoy</div>
             <div id="missionsBox" class="stack" style="gap:6px"></div>
+            <div class="group-label">Dominio por categoría</div>
+            <div id="catMasteryGrid" class="mastery-grid"></div>
             <div class="group-label">Trofeos (<span id="trophyCount">0/12</span>)</div>
             <div id="trophiesGrid" class="cos-grid"></div>
-            <div class="group-label">Logros (<span id="achCount">0/56</span>)</div>
+            <div class="row-between" style="margin-top:6px">
+              <div class="group-label" style="margin:0">Logros (<span id="achCount">0/72</span>)</div>
+            </div>
+            <div class="chip-row" id="achFilterRow">
+              <button class="chip active" data-achfilter="all" type="button">Todos</button>
+              <button class="chip" data-achfilter="done" type="button">Logrados</button>
+              <button class="chip" data-achfilter="todo" type="button">Pendientes</button>
+            </div>
             <div id="achGrid" class="chip-row"></div>
             <div class="group-label">Banco y respaldo</div>
             <p class="muted" id="bankSummary"></p>
@@ -517,15 +556,16 @@
           <!-- Pestaña Ayuda -->
           <div id="menuTabHelp" class="stack hidden">
             <div class="panel-box stack">
-              <strong>Cómo jugar Sobremesa</strong>
+              <strong>Cómo jugar Chispazo</strong>
               <p class="muted">1. Elige un modo (o quédate en Clásico) y pulsa <b>¡Jugar ahora!</b></p>
-              <p class="muted">2. Responde rápido para ganar puntos extra y mantener tu racha.</p>
-              <p class="muted">3. Usa los comodines <b>50/50</b>, <b>+5s</b> o <b>Saltar</b> cuando lo necesites.</p>
-              <p class="muted">4. Con <b>Sala con amigos</b> generas un enlace único con las mismas preguntas.</p>
+              <p class="muted">2. Responde rápido para ganar puntos extra, activar chispazos y mantener tu racha.</p>
+              <p class="muted">3. Prueba <b>Escalera de Riesgo</b> para multiplicar puntos o asegurar tu bolsa antes de fallar.</p>
+              <p class="muted">4. En <b>Duelo Táctico 2P</b> cada jugador cuenta con Escudo, Doble ×2 y +5s.</p>
+              <p class="muted">5. Con <b>Sala con amigos</b> generas un enlace único con las mismas preguntas y formato.</p>
             </div>
             <div class="panel-box stack">
               <strong>Atajos en computadora</strong>
-              <p class="muted">Teclas <b>1–4</b> para responder · <b>F</b> 50/50 · <b>T</b> +5s · <b>S</b> saltar · <b>P</b> pausa.</p>
+              <p class="muted">Teclas <b>1–4</b> para responder · <b>Enter / Espacio</b> siguiente pregunta · <b>F</b> 50/50 · <b>T</b> +5s · <b>S</b> saltar · <b>P</b> pausa.</p>
               <p class="muted">En Duelo de Timbre: <b>A</b> para Jugador 1 y <b>L</b> para Jugador 2.</p>
             </div>
           </div>
@@ -547,12 +587,12 @@
     <div id="pauseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <div class="modal">
         <h2 id="pauseTitle">En pausa</h2>
-        <p class="muted">Tómate un sorbo y vuelve cuando quieras.</p>
+        <p class="muted">Respira hondo y vuelve cuando estés listo.</p>
         <button class="btn btn-cta" id="btnResume" type="button">Continuar</button>
         <button class="btn btn-sm btn-soft" id="btnPauseQuit" type="button">Volver al inicio</button>
       </div>
     </div>
 
-    <script type="module" src="./js/app.js?v=9.0"></script>
+    <script type="module" src="./js/app.js?v=10.0"></script>
   </body>
 </html>

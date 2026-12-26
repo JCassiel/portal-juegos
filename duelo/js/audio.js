@@ -256,7 +256,35 @@ class AudioEngine {
         this._tone(SIMON_FREQS[idx], 0.22, 'triangle', 0.18);
         break;
       }
+      case 'bank':
+        this._tone(587.33, 0.08, 'triangle', 0.14, 0);
+        this._tone(880, 0.12, 'triangle', 0.15, 0.06);
+        this._tone(1174.66, 0.2, 'sine', 0.14, 0.12);
+        break;
+      case 'shield':
+        this._tone(340, 0.14, 'sine', 0.14, 0, 560);
+        this._tone(680, 0.16, 'triangle', 0.11, 0.06, 520);
+        break;
+      case 'levelUp':
+        [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => this._tone(f, 0.24, 'triangle', 0.16, i * 0.08));
+        break;
+      case 'unlock':
+        this._tone(659.25, 0.1, 'triangle', 0.14, 0);
+        this._tone(987.77, 0.12, 'triangle', 0.14, 0.07);
+        this._tone(1318.5, 0.24, 'sine', 0.14, 0.14);
+        break;
       default: break;
+    }
+  }
+
+  haptic(pattern = 12, enabled = true) {
+    if (!enabled) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // Sin soporte de vibración
     }
   }
 }

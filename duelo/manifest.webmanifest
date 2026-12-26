@@ -1,0 +1,20 @@
+{
+  "name": "Chispazo · Duelo de trivia y retos",
+  "short_name": "Chispazo",
+  "description": "Duelo de trivia y retos entre amigos y familia. 30 modos, más de 1,700 reactivos, 16 personajes animados y salas por código.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF6EE",
+  "theme_color": "#D86840",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

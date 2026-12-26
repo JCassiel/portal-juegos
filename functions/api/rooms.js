@@ -22,7 +22,7 @@ function json(data, status = 200) {
 function makeCode(len = 5) {
   const bytes = new Uint8Array(len);
   crypto.getRandomValues(bytes);
-  let out = 'DC8-';
+  let out = 'CHP-';
   for (let i = 0; i < len; i++) {
     out += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   }
@@ -99,6 +99,7 @@ export async function onRequest(context) {
         rounds: Math.max(4, Math.min(20, Number(body.rounds) || 10)),
         cat: String(body.cat || ''),
         diff: String(body.diff || 'progresiva'),
+        format: String(body.format || 'classic'),
         seed: Number(body.seed) || Math.floor(Math.random() * 0xffffffff),
       },
       players: [

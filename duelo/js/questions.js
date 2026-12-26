@@ -1,10 +1,21 @@
-// Banco de preguntas v8.1 de Duelo Cultura — fusión completa del banco curado v8 (1,116)
-// + todas las preguntas únicas y formatos especiales del v6 original (Duelo_Cultura_v6.html).
+// Banco de preguntas v10.0 de Chispazo — fusión curada de 9 categorías,
+// +1,500 preguntas de opción múltiple, +60 V/F, +50 Emojis, +35 Aproximación,
+// +14 Melodías, +145 palabras de Ahorcado y 50 retos de Basta verificados.
 
 import { ARTE } from './bank/arte.js';
+import { CHISPAZO_EXTRA } from './bank/chispazo_extra.js';
+import {
+  CHISPAZO_APPROX,
+  CHISPAZO_BASTA_EXTRA,
+  CHISPAZO_EMOJIS,
+  CHISPAZO_HANGMAN,
+  CHISPAZO_MELODY,
+  CHISPAZO_VF,
+} from './bank/chispazo_specials.js';
 import { CIENCIA } from './bank/ciencia.js';
 import { CINE } from './bank/cine.js';
 import { DEPORTE } from './bank/deporte.js';
+import { GASTRONOMIA } from './bank/gastronomia.js';
 import { GEOGRAFIA } from './bank/geografia.js';
 import { HISTORIA } from './bank/historia.js';
 import { MEXICO } from './bank/mexico.js';
@@ -13,14 +24,14 @@ import { V6_CLASSIC } from './bank/v6_classic.js';
 import {
   BASTA_CATEGORIES,
   HOT_POTATO_PROMPTS,
-  V6_APPROX,
-  V6_EMOJIS,
+  V6_APPROX as BASE_V6_APPROX,
+  V6_EMOJIS as BASE_V6_EMOJIS,
   V6_HANGMAN,
-  V6_MELODY,
-  V6_VF,
+  V6_MELODY as BASE_V6_MELODY,
+  V6_VF as BASE_V6_VF,
 } from './bank/v6_specials.js';
 
-export { BASTA_CATEGORIES, HOT_POTATO_PROMPTS, V6_APPROX, V6_EMOJIS, V6_MELODY, V6_VF };
+export { BASTA_CATEGORIES, HOT_POTATO_PROMPTS };
 
 export const CATEGORIES = [
   { id: 'Geografía', label: '🌎 Geografía', color: '#3E7C8A', arena: 'observatorio' },
@@ -31,6 +42,7 @@ export const CATEGORIES = [
   { id: 'Deporte', label: '⚽ Deporte', color: '#6E8E46', arena: 'estadio' },
   { id: 'México', label: '🇲🇽 México', color: '#3B7F62', arena: 'azteca' },
   { id: 'Tecnología y Mundo', label: '💻 Tecnología y Mundo', color: '#63689B', arena: 'fortaleza' },
+  { id: 'Gastronomía y Cultura Pop', label: '🍜 Gastronomía y Pop', color: '#C96A42', arena: 'cafe_lluvia' },
 ];
 
 const SOURCES = [
@@ -42,6 +54,7 @@ const SOURCES = [
   ['Deporte', 'dep', DEPORTE],
   ['México', 'mex', MEXICO],
   ['Tecnología y Mundo', 'tec', TECNOLOGIA],
+  ['Gastronomía y Cultura Pop', 'gas', GASTRONOMIA],
 ];
 
 function normKey(s) {
@@ -52,6 +65,18 @@ function normKey(s) {
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function dedupeBy(list, keyFn) {
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const k = keyFn(item);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(item);
+  }
+  return out;
 }
 
 export const QUESTIONS = [];
@@ -74,6 +99,22 @@ for (const [cat, prefix, list] of SOURCES) {
   });
 }
 
+// Fusionar las preguntas únicas de CHISPAZO_EXTRA
+CHISPAZO_EXTRA.forEach((item, idx) => {
+  const k = normKey(item[2]);
+  if (seenQ.has(k)) return;
+  seenQ.add(k);
+  QUESTIONS.push({
+    id: `cx_${idx + 1}`,
+    cat: item[1],
+    diff: item[0],
+    q: item[2],
+    opts: item[3],
+    ans: item[4],
+    exp: item[5],
+  });
+});
+
 // Fusionar las preguntas únicas de CLASSIC_BANK del v6 original
 V6_CLASSIC.forEach((item, idx) => {
   const k = normKey(item[2]);
@@ -90,7 +131,13 @@ V6_CLASSIC.forEach((item, idx) => {
   });
 });
 
-// Palabras base v8 + las 100 palabras del v6 original (sin duplicar)
+// Bancos especiales deduplicados (v6 + Chispazo v10)
+export const V6_VF = dedupeBy([...BASE_V6_VF, ...CHISPAZO_VF], (x) => normKey(x.q));
+export const V6_EMOJIS = dedupeBy([...BASE_V6_EMOJIS, ...CHISPAZO_EMOJIS], (x) => `${x.e}|${normKey(x.a)}`);
+export const V6_APPROX = dedupeBy([...BASE_V6_APPROX, ...CHISPAZO_APPROX], (x) => normKey(x.q));
+export const V6_MELODY = dedupeBy([...BASE_V6_MELODY, ...CHISPAZO_MELODY], (x) => normKey(x.a));
+
+// Palabras base v8 + 100 del v6 + 25 nuevas de Chispazo v10 (sin duplicar)
 const BASE_HANGMAN = [
   { word: 'TENOCHTITLAN', display: 'TENOCHTITLÁN', cat: 'México', clue: 'Gran capital mexica fundada sobre un islote.' },
   { word: 'ACROPOLIS', display: 'ACRÓPOLIS', cat: 'Historia', clue: 'Ciudadela alta más famosa de la antigua Atenas.' },
@@ -124,16 +171,12 @@ const BASE_HANGMAN = [
   { word: 'TEATRO', display: 'TEATRO', cat: 'Arte', clue: 'Arte escénico donde se representan obras en vivo.' },
 ];
 
-const seenHang = new Set();
-export const HANGMAN_WORDS = [];
-for (const h of [...V6_HANGMAN, ...BASE_HANGMAN]) {
-  const k = String(h.word || '').toUpperCase().trim();
-  if (!k || seenHang.has(k)) continue;
-  seenHang.add(k);
-  HANGMAN_WORDS.push(h);
-}
+export const HANGMAN_WORDS = dedupeBy(
+  [...V6_HANGMAN, ...BASE_HANGMAN, ...CHISPAZO_HANGMAN],
+  (h) => String(h.word || '').toUpperCase().trim()
+);
 
-export const BASTA_ITEMS = [
+const BASE_BASTA_ITEMS = [
   { letter: 'M', cat: 'Ciencia', prompt: 'Con la M: planeta rojo del sistema solar', opts: ['Mercurio', 'Marte', 'Metano', 'Mimas'], ans: 1, exp: 'Marte es el cuarto planeta del sistema solar.' },
   { letter: 'G', cat: 'México', prompt: 'Con la G: capital del estado de Jalisco', opts: ['Guanajuato', 'Guaymas', 'Guadalajara', 'Guerrero'], ans: 2, exp: 'Guadalajara es la Perla Tapatía.' },
   { letter: 'N', cat: 'Geografía', prompt: 'Con la N: río emblemático de Egipto', opts: ['Níger', 'Nilo', 'Norte', 'Narva'], ans: 1, exp: 'El Nilo atraviesa el noreste de África.' },
@@ -154,17 +197,23 @@ export const BASTA_ITEMS = [
   { letter: 'I', cat: 'Geografía', prompt: 'Con la I: país más poblado desde 2023', opts: ['Indonesia', 'India', 'Italia', 'Irán'], ans: 1, exp: 'India superó a China en 2023.' },
   { letter: 'Q', cat: 'Música', prompt: 'Con la Q: banda de Bohemian Rhapsody', opts: ['Queen', 'Quiet Riot', 'Quilapayún', 'Quartet'], ans: 0, exp: 'Queen lanzó el tema en 1975.' },
   { letter: 'L', cat: 'Tecnología', prompt: 'Con la L: sistema cuya mascota es Tux', opts: ['Lua', 'Linux', 'Lisp', 'Laravel'], ans: 1, exp: 'Linux es un kernel libre creado en 1991.' },
-  { letter: 'K', cat: 'Geografía', prompt: 'Con la K: capital de Kenia', opts: ['Kampala', 'Kigali', 'Jartum', 'Kenia (Nairobi)'], ans: 3, exp: 'Nairobi es la capital; aquí la pista inicia con K del país Kenia.' },
+  // Corrección v10: la respuesta correcta inicia exactamente con la letra indicada
+  { letter: 'K', cat: 'Geografía', prompt: 'Con la K: capital de Malasia', opts: ['Kampala', 'Kigali', 'Katmandú', 'Kuala Lumpur'], ans: 3, exp: 'Kuala Lumpur alberga las famosas Torres Petronas.' },
   { letter: 'U', cat: 'Geografía', prompt: 'Con la U: país sudamericano cuya capital es Montevideo', opts: ['Uganda', 'Uruguay', 'Ucrania', 'Uzbekistán'], ans: 1, exp: 'Uruguay se ubica entre Argentina y Brasil.' },
-  { letter: 'Z', cat: 'Música', prompt: 'Con la Z: género de bailes y cultura popular con zapateado', opts: ['Zarzuela', 'Zamora', 'Zapateado', 'Zamba'], ans: 2, exp: 'El zapateado es parte esencial de muchos sones mexicanos.' },
-  { letter: 'B', cat: 'México', prompt: 'Con la B: bebida fermentada tradicional de maíz o cacao en Oaxaca', opts: ['Bate', 'Bebida pozol', 'Batey', 'Bomba'], ans: 1, exp: 'El pozol y bebidas de maíz/cacao tienen raíces mesoamericanas.' },
-  { letter: 'P', cat: 'Ciencia', prompt: 'Con la P: planeta más cercano al Sol', opts: ['Plutón', 'Palas', 'Mercurio', 'Polaris'], ans: 2, exp: 'Mercurio orbita más cerca del Sol que cualquier otro planeta.' },
+  { letter: 'Z', cat: 'Música', prompt: 'Con la Z: baile y ritmo tradicional con taconeo sobre tarima', opts: ['Zarzuela', 'Zamora', 'Zapateado', 'Zamba'], ans: 2, exp: 'El zapateado es parte esencial de muchos sones mexicanos.' },
+  { letter: 'B', cat: 'México', prompt: 'Con la B: estado del norte famoso por Tijuana y Ensenada', opts: ['Baja California', 'Campeche', 'Chiapas', 'Coahuila'], ans: 0, exp: 'Baja California limita al norte con California, EE. UU.' },
+  { letter: 'P', cat: 'Ciencia', prompt: 'Con la P: planeta enano del cinturón de Kuiper descubierto en 1930', opts: ['Palas', 'Polaris', 'Plutón', 'Phobos'], ans: 2, exp: 'Plutón fue reclasificado como planeta enano en 2006.' },
   { letter: 'C', cat: 'México', prompt: 'Con la C: ciudad maya famosa por su pirámide de Kukulkán', opts: ['Cobá', 'Chichén Itzá', 'Calakmul', 'Comalcalco'], ans: 1, exp: 'Chichén Itzá se encuentra en Yucatán.' },
-  { letter: 'A', cat: 'Arte', prompt: 'Con la A: arquitecto mexicano ganador del Premio Pritzker en 1980', opts: ['Aurelio Nuño', 'Alberto Kalach', 'Agustín Landa', 'Luis Barragán'], ans: 3, exp: 'Luis Barragán ganó el Pritzker en 1980.' },
+  { letter: 'A', cat: 'Cine', prompt: 'Con la A: director mexicano de Roma y Gravedad', opts: ['Aurelio Nuño', 'Alberto Kalach', 'Agustín Landa', 'Alfonso Cuarón'], ans: 3, exp: 'Alfonso Cuarón ganó múltiples premios Óscar por Gravedad y Roma.' },
   { letter: 'S', cat: 'Ciencia', prompt: 'Con la S: estrella en el centro de nuestro sistema solar', opts: ['Sirio', 'Sol', 'Spica', 'Saturno'], ans: 1, exp: 'El Sol concentra el 99.86% de la masa del sistema solar.' },
-  { letter: 'M', cat: 'Cine', prompt: 'Con la M: estudio japonés famoso por Mi vecino Totoro', opts: ['Miramax', 'MGM', 'Mubi', 'Miyazaki (Ghibli)'], ans: 3, exp: 'Hayao Miyazaki cofundó Studio Ghibli.' },
+  { letter: 'M', cat: 'Cine', prompt: 'Con la M: director japonés famoso por Mi vecino Totoro', opts: ['Miramax', 'MGM', 'Mubi', 'Miyazaki'], ans: 3, exp: 'Hayao Miyazaki cofundó Studio Ghibli.' },
   { letter: 'T', cat: 'Deporte', prompt: 'Con la T: deporte de raqueta que se juega sobre césped en Wimbledon', opts: ['Tenis', 'Taekwondo', 'Triatlón', 'Tiro con arco'], ans: 0, exp: 'Wimbledon es el torneo de tenis más antiguo del mundo.' },
 ];
+
+export const BASTA_ITEMS = dedupeBy(
+  [...BASE_BASTA_ITEMS, ...CHISPAZO_BASTA_EXTRA],
+  (b) => `${b.letter}|${normKey(b.prompt)}`
+);
 
 export function hashDateSeed(dateStr) {
   let h = 2166136261;
@@ -192,6 +241,22 @@ export function shuffle(arr, rng = Math.random) {
     const tmp = out[i];
     out[i] = out[j];
     out[j] = tmp;
+  }
+  return out;
+}
+
+// Evita 3+ preguntas seguidas de la misma categoría cuando no hay filtro de categoría
+function interleaveByCategory(list) {
+  if (list.length <= 2) return list;
+  const remaining = list.slice();
+  const out = [];
+  while (remaining.length > 0) {
+    const prev1 = out.length > 0 ? out[out.length - 1].cat : null;
+    const prev2 = out.length > 1 ? out[out.length - 2].cat : null;
+    const avoidCat = prev1 && prev1 === prev2 ? prev1 : prev1;
+    let idx = remaining.findIndex((q) => q.cat !== avoidCat);
+    if (idx === -1) idx = 0;
+    out.push(remaining.splice(idx, 1)[0]);
   }
   return out;
 }
@@ -232,20 +297,25 @@ export function pickQuestions({
   };
   const pool = dedup(fresh);
 
-  if (!progressive) return shuffle(pool, rng).slice(0, Math.min(count, pool.length));
+  if (!progressive) {
+    const picked = shuffle(pool, rng).slice(0, Math.min(count, pool.length));
+    return cat ? picked : interleaveByCategory(picked);
+  }
 
   const d1 = shuffle(pool.filter((q) => q.diff === 1), rng);
   const d2 = shuffle(pool.filter((q) => q.diff === 2), rng);
   const d3 = shuffle(pool.filter((q) => q.diff === 3), rng);
-  const picked = [];
   const t1 = Math.ceil(count * 0.34);
   const t2 = Math.ceil(count * 0.36);
-  picked.push(...d1.slice(0, t1));
-  picked.push(...d2.slice(0, t2));
-  picked.push(...d3.slice(0, Math.max(0, count - picked.length)));
+  const picked = [
+    ...(cat ? d1 : interleaveByCategory(d1)).slice(0, t1),
+    ...(cat ? d2 : interleaveByCategory(d2)).slice(0, t2),
+  ];
+  picked.push(...(cat ? d3 : interleaveByCategory(d3)).slice(0, Math.max(0, count - picked.length)));
   if (picked.length < count) {
     const extras = shuffle(pool.filter((q) => !picked.includes(q)), rng);
     picked.push(...extras.slice(0, count - picked.length));
   }
-  return dedup(picked).slice(0, count);
+  const finalList = dedup(picked).slice(0, count);
+  return finalList;
 }
