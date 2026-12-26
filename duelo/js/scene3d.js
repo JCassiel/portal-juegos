@@ -1,7 +1,7 @@
-// Escenario 3D Three.js para Duelo Cultura v7
-// - Chibis 3D procedurales con animaciones (idle, correct, wrong, victory, defeat, celebration)
+// Escenario 3D Three.js v8 para Duelo Cultura
+// - Chibis 3D procedurales con animaciones y halo de turno activo (2P)
 // - 6 arenas dinámicas con iluminación neón y partículas
-// - Fallback 2D limpio si WebGL no está disponible
+// - Modo 2D seleccionable (force2d) y fallback automático si WebGL no está disponible
 // - Respeta prefers-reduced-motion y pausa cuando la pestaña se oculta
 
 import * as THREE from '../vendor/three.module.min.js';
@@ -20,10 +20,11 @@ function hexNum(cssHex) {
 }
 
 export class Stage3D {
-  constructor(canvas) {
+  constructor(canvas, opts = {}) {
     this.canvas = canvas;
+    this.force2d = Boolean(opts.force2d);
     this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.mode = 'webgl';
+    this.mode = this.force2d ? '2d' : 'webgl';
     this.raf = 0;
     this.running = true;
     this.clock = 0;
@@ -32,6 +33,7 @@ export class Stage3D {
     this.leftId = 'nova';
     this.rightId = 'kaito';
     this.dual = false;
+    this.activeTurn = 'left';
     this.animLeft = { name: 'idle', timer: 0 };
     this.animRight = { name: 'idle', timer: 0 };
     this.fever = false;
@@ -39,15 +41,21 @@ export class Stage3D {
     this._init();
     this._onResize = () => this.resize();
     this._onVis = () => {
-      if (document.hidden) {
-        this.lastTime = 0;
-      }
+      if (document.hidden) this.lastTime = 0;
     };
     window.addEventListener('resize', this._onResize);
     document.addEventListener('visibilitychange', this._onVis);
   }
 
   _init() {
+    if (this.force2d) {
+      this.mode = '2d';
+      this.ctx2d = this.canvas.getContext('2d');
+      this.resize();
+      this._startLoop();
+      return;
+    }
+
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
@@ -66,7 +74,6 @@ export class Stage3D {
       this.camera.position.set(0, 2.35, 6.4);
       this.camera.lookAt(0, 1.05, 0);
 
-      // Luces base
       this.ambLight = new THREE.AmbientLight(0xd8b4fe, 0.72);
       this.scene.add(this.ambLight);
 
@@ -132,7 +139,6 @@ export class Stage3D {
     this.rimB.color.setHex(a.accent2);
     if (this.particles) this.particles.material.color.setHex(a.accent);
 
-    // Piso circular principal
     const floorGeo = new THREE.CylinderGeometry(4.4, 4.9, 0.35, 36);
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x100b26,
@@ -143,7 +149,6 @@ export class Stage3D {
     floor.position.y = -0.18;
     this.arenaGroup.add(floor);
 
-    // Anillo neón exterior
     const ringGeo = new THREE.TorusGeometry(4.25, 0.075, 12, 64);
     const ringMat = new THREE.MeshBasicMaterial({ color: a.accent });
     const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -151,7 +156,6 @@ export class Stage3D {
     ring.position.y = 0.02;
     this.arenaGroup.add(ring);
 
-    // Anillo interior
     const ring2Geo = new THREE.TorusGeometry(2.4, 0.045, 10, 48);
     const ring2Mat = new THREE.MeshBasicMaterial({ color: a.accent2 });
     const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
@@ -159,12 +163,10 @@ export class Stage3D {
     ring2.position.y = 0.03;
     this.arenaGroup.add(ring2);
 
-    // Grilla inferior
     const grid = new THREE.GridHelper(22, 22, a.accent, 0x261a4a);
     grid.position.y = -0.35;
     this.arenaGroup.add(grid);
 
-    // Pilares / escenografía según arena
     const pillarCount = arenaId === 'azteca' ? 4 : arenaId === 'estadio' ? 8 : 6;
     for (let i = 0; i < pillarCount; i++) {
       const ang = Math.PI * 0.14 + (i / Math.max(1, pillarCount - 1)) * Math.PI * 0.72 + Math.PI;
@@ -174,13 +176,9 @@ export class Stage3D {
       const h = arenaId === 'fortaleza' ? 3.1 : arenaId === 'azteca' ? 2.4 : 2.1 + (i % 2) * 0.7;
 
       let geo;
-      if (arenaId === 'azteca') {
-        geo = new THREE.BoxGeometry(0.65, h, 0.65);
-      } else if (arenaId === 'observatorio') {
-        geo = new THREE.OctahedronGeometry(0.45);
-      } else {
-        geo = new THREE.CylinderGeometry(0.16, 0.22, h, 8);
-      }
+      if (arenaId === 'azteca') geo = new THREE.BoxGeometry(0.65, h, 0.65);
+      else if (arenaId === 'observatorio') geo = new THREE.OctahedronGeometry(0.45);
+      else geo = new THREE.CylinderGeometry(0.16, 0.22, h, 8);
 
       const mat = new THREE.MeshStandardMaterial({
         color: i % 2 === 0 ? 0x1d163c : 0x152238,
@@ -194,13 +192,8 @@ export class Stage3D {
       this.arenaGroup.add(mesh);
     }
 
-    // Arco o halo de fondo
     const backRingGeo = new THREE.TorusGeometry(2.55, 0.06, 12, 64);
-    const backRingMat = new THREE.MeshBasicMaterial({
-      color: a.accent2,
-      transparent: true,
-      opacity: 0.65,
-    });
+    const backRingMat = new THREE.MeshBasicMaterial({ color: a.accent2, transparent: true, opacity: 0.65 });
     this.backRing = new THREE.Mesh(backRingGeo, backRingMat);
     this.backRing.position.set(0, 2.1, -3.2);
     this.arenaGroup.add(this.backRing);
@@ -225,22 +218,19 @@ export class Stage3D {
     });
     const eyeMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
-    // Torso redondeado
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.38, 6, 14), bodyMat);
     torso.position.y = 0.72;
     group.add(torso);
 
-    // Cabeza chibi grande
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 22, 18), bodyMat);
     head.position.y = 1.56;
     group.add(head);
 
-    // Visor
+    // Visor limpio delante de la esfera
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.34, 0.28), darkMat);
     visor.position.set(0, 1.58, 0.5);
     group.add(visor);
 
-    // Ojos brillantes
     const eyeGeo = new THREE.SphereGeometry(0.11, 12, 10);
     const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
     leftEye.position.set(-0.2, 1.58, 0.64);
@@ -248,7 +238,6 @@ export class Stage3D {
     rightEye.position.set(0.2, 1.58, 0.64);
     group.add(leftEye, rightEye);
 
-    // Brazos articulados
     const armGeo = new THREE.CapsuleGeometry(0.14, 0.28, 4, 8);
     const leftArm = new THREE.Mesh(armGeo, bodyMat);
     leftArm.position.set(-0.56, 0.85, 0);
@@ -258,7 +247,6 @@ export class Stage3D {
     rightArm.rotation.z = -0.32;
     group.add(leftArm, rightArm);
 
-    // Piernas
     const legGeo = new THREE.CapsuleGeometry(0.16, 0.22, 4, 8);
     const leftLeg = new THREE.Mesh(legGeo, darkMat);
     leftLeg.position.set(-0.22, 0.24, 0);
@@ -266,7 +254,6 @@ export class Stage3D {
     rightLeg.position.set(0.22, 0.24, 0);
     group.add(leftLeg, rightLeg);
 
-    // Accesorio distintivo por personaje
     const accMat = new THREE.MeshStandardMaterial({
       color: accentColor,
       emissive: accentColor,
@@ -314,16 +301,15 @@ export class Stage3D {
       group.add(halo);
     }
 
-    // Sombra/aro en suelo
     const footHalo = new THREE.Mesh(
-      new THREE.RingGeometry(0.55, 0.72, 28),
-      new THREE.MeshBasicMaterial({ color: mainColor, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+      new THREE.RingGeometry(0.55, 0.76, 28),
+      new THREE.MeshBasicMaterial({ color: mainColor, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
     );
     footHalo.rotation.x = -Math.PI / 2;
     footHalo.position.y = 0.04;
     group.add(footHalo);
 
-    group.userData = { leftArm, rightArm, head, eyeMat, baseColor: mainColor, accentColor };
+    group.userData = { leftArm, rightArm, head, footHalo, baseColor: mainColor, accentColor };
     return group;
   }
 
@@ -358,6 +344,22 @@ export class Stage3D {
       this.leftChibi.rotation.y = 0;
       this.rightChibi = null;
     }
+    this.highlightActiveTurn(this.activeTurn);
+  }
+
+  highlightActiveTurn(side = 'left') {
+    this.activeTurn = side;
+    if (this.mode !== 'webgl' || !this.leftChibi) return;
+    if (!this.dual || !this.rightChibi) {
+      this.leftChibi.scale.setScalar(1);
+      this.leftChibi.userData.footHalo.material.opacity = 0.82;
+      return;
+    }
+    const leftActive = side === 'left';
+    this.leftChibi.scale.setScalar(leftActive ? 1.08 : 0.92);
+    this.rightChibi.scale.setScalar(leftActive ? 0.92 : 1.08);
+    this.leftChibi.userData.footHalo.material.opacity = leftActive ? 1 : 0.28;
+    this.rightChibi.userData.footHalo.material.opacity = leftActive ? 0.28 : 1;
   }
 
   setFever(active) {
@@ -378,7 +380,6 @@ export class Stage3D {
     if (this.mode === 'webgl' && this.renderer) {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
-      // Ajustar distancia de cámara en móvil vertical
       this.camera.position.z = w < 480 ? (this.dual ? 7.6 : 6.4) : this.dual ? 6.8 : 5.7;
       this.camera.updateProjectionMatrix();
     } else {
@@ -398,19 +399,18 @@ export class Stage3D {
       if (anim.timer === 0) anim.name = 'idle';
     }
     const { leftArm, rightArm, head } = chibi.userData;
-    const baseY = 0;
     const motion = this.reducedMotion ? 0.15 : 1;
 
     switch (anim.name) {
       case 'correct':
-        chibi.position.y = baseY + Math.abs(Math.sin(t * 10)) * 0.52 * motion;
+        chibi.position.y = Math.abs(Math.sin(t * 10)) * 0.52 * motion;
         chibi.rotation.z = 0;
         leftArm.rotation.z = 2.4;
         rightArm.rotation.z = -2.4;
         head.rotation.x = -0.14;
         break;
       case 'wrong':
-        chibi.position.y = baseY;
+        chibi.position.y = 0;
         chibi.rotation.z = Math.sin(t * 28) * 0.12 * motion;
         leftArm.rotation.z = 0.12;
         rightArm.rotation.z = -0.12;
@@ -418,7 +418,7 @@ export class Stage3D {
         break;
       case 'celebration':
       case 'victory':
-        chibi.position.y = baseY + Math.abs(Math.sin(t * 8)) * 0.65 * motion;
+        chibi.position.y = Math.abs(Math.sin(t * 8)) * 0.65 * motion;
         chibi.rotation.z = Math.sin(t * 6) * 0.08 * motion;
         leftArm.rotation.z = 2.6 + Math.sin(t * 12) * 0.25;
         rightArm.rotation.z = -2.6 - Math.sin(t * 12) * 0.25;
@@ -426,14 +426,14 @@ export class Stage3D {
         head.rotation.y = Math.sin(t * 5) * 0.15;
         break;
       case 'defeat':
-        chibi.position.y = baseY - 0.06;
+        chibi.position.y = -0.06;
         chibi.rotation.z = 0.1;
         leftArm.rotation.z = 0.08;
         rightArm.rotation.z = -0.08;
         head.rotation.x = 0.34;
         break;
       default:
-        chibi.position.y = baseY + Math.sin(t * 2.6) * 0.08 * motion;
+        chibi.position.y = Math.sin(t * 2.6) * 0.08 * motion;
         chibi.rotation.z = 0;
         leftArm.rotation.z = 0.35 + Math.sin(t * 2.6) * 0.08 * motion;
         rightArm.rotation.z = -0.35 - Math.sin(t * 2.6) * 0.08 * motion;
@@ -456,39 +456,44 @@ export class Stage3D {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Podium
     ctx.strokeStyle = this.fever ? '#fbbf24' : '#22d3ee';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(w / 2, h * 0.82, w * 0.34, 22, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    const drawBot = (cx, def, anim) => {
+    const drawBot = (cx, def, anim, active) => {
+      const s = this.dual ? (active ? 1.08 : 0.9) : 1;
       const bounce = anim.name === 'correct' || anim.name === 'victory' ? -Math.abs(Math.sin(t * 9)) * 18 : Math.sin(t * 2.6) * 4;
       const y = h * 0.56 + bounce;
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.scale(s, s);
+      ctx.globalAlpha = this.dual && !active ? 0.6 : 1;
       ctx.fillStyle = def.color;
       ctx.beginPath();
-      ctx.roundRect(cx - 24, y + 10, 48, 36, 16);
+      ctx.roundRect(-24, 10, 48, 36, 16);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(cx, y - 16, 28, 0, Math.PI * 2);
+      ctx.arc(0, -16, 28, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#070312';
       ctx.beginPath();
-      ctx.roundRect(cx - 20, y - 24, 40, 16, 8);
+      ctx.roundRect(-20, -24, 40, 16, 8);
       ctx.fill();
       ctx.fillStyle = def.accent;
       ctx.beginPath();
-      ctx.arc(cx - 9, y - 16, 4, 0, Math.PI * 2);
-      ctx.arc(cx + 9, y - 16, 4, 0, Math.PI * 2);
+      ctx.arc(-9, -16, 4, 0, Math.PI * 2);
+      ctx.arc(9, -16, 4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     };
 
     if (this.dual) {
-      drawBot(w * 0.34, getChibiDef(this.leftId), this.animLeft);
-      drawBot(w * 0.66, getChibiDef(this.rightId), this.animRight);
+      drawBot(w * 0.34, getChibiDef(this.leftId), this.animLeft, this.activeTurn === 'left');
+      drawBot(w * 0.66, getChibiDef(this.rightId), this.animRight, this.activeTurn === 'right');
     } else {
-      drawBot(w * 0.5, getChibiDef(this.leftId), this.animLeft);
+      drawBot(w * 0.5, getChibiDef(this.leftId), this.animLeft, true);
     }
   }
 
@@ -533,8 +538,6 @@ export class Stage3D {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this._onResize);
     document.removeEventListener('visibilitychange', this._onVis);
-    if (this.renderer) {
-      this.renderer.dispose();
-    }
+    if (this.renderer) this.renderer.dispose();
   }
 }

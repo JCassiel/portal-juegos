@@ -1,6 +1,7 @@
-// Persistencia, migración segura v6/v7, cosméticos, logros, trofeos y misiones diarias.
+// Persistencia v8 con migración automática desde v7 (dueloCulturaV7) y claves heredadas (dueloBest, v7ach, v7cos).
 
-export const STORAGE_KEY = 'dueloCulturaV7';
+export const STORAGE_KEY = 'dueloCulturaV8';
+export const LEGACY_V7_KEY = 'dueloCulturaV7';
 
 export const CHIBIS = [
   { id: 'nova', name: 'Nova', color: '#22d3ee', accent: '#4ade80', shape: 'antenna', cost: 0, desc: 'Androide neón equilibrada' },
@@ -39,7 +40,7 @@ export const TROPHIES = [
   { id: 't_daily', name: 'Constancia', icon: '📅', desc: 'Completa el Reto Diario' },
   { id: 't_modes5', name: 'Explorador', icon: '🧭', desc: 'Juega 5 modos distintos' },
   { id: 't_modes12', name: 'Maestro Arcade', icon: '🎮', desc: 'Juega 12 modos distintos' },
-  { id: 't_modes17', name: 'Rey de los 17', icon: '👑', desc: 'Juega los 17 modos' },
+  { id: 't_modes19', name: 'Leyenda Total', icon: '👑', desc: 'Juega los 19 modos' },
   { id: 't_score1500', name: 'Élite 1500', icon: '💎', desc: 'Supera 1,500 pts en una partida' },
   { id: 't_collector', name: 'Coleccionista', icon: '✨', desc: 'Desbloquea 8 cosméticos extra' },
 ];
@@ -68,6 +69,9 @@ const ACH_BASE = [
   ['mode_supervivencia', 'Superviviente', 'Juega Supervivencia', (s) => (s.stats.modes.supervivencia || 0) >= 1],
   ['mode_extrema', 'Sin miedo', 'Juega Supervivencia Extrema', (s) => (s.stats.modes.extrema || 0) >= 1],
   ['mode_duelo', 'Duelista 2P', 'Juega Duelo 2 Jugadores', (s) => (s.stats.modes.duelo || 0) >= 1],
+  ['mode_pasar', 'Pasar y Jugar', 'Juega Pasar y Jugar 2P', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
+  ['mode_coop', 'Equipo unido', 'Juega Cooperativo 2P', (s) => (s.stats.modes.coop_2p || 0) >= 1],
+  ['mode_online', 'Retador Online', 'Juega un duelo por código', (s) => (s.stats.modes.online || 0) >= 1],
   ['mode_vs_cpu', 'Vs Máquina', 'Juega Duelo vs CPU', (s) => (s.stats.modes.vs_cpu || 0) >= 1],
   ['mode_jefe', 'Frente al Jefe', 'Juega Jefe Final', (s) => (s.stats.modes.jefe || 0) >= 1],
   ['mode_torneo', 'Copa iniciada', 'Juega Torneo Copa', (s) => (s.stats.modes.torneo || 0) >= 1],
@@ -91,13 +95,12 @@ const ACH_BASE = [
   ['daily_3', '3 días seguidos', 'Racha diaria de 3 días', (s) => s.daily.streak >= 3],
   ['daily_7', '7 días seguidos', 'Racha diaria de 7 días', (s) => s.daily.streak >= 7],
   ['modes_5', 'Multiusos', 'Prueba 5 modos distintos', (s) => Object.keys(s.stats.modes).length >= 5],
-  ['modes_10', 'Todoterreno', 'Prueba 10 modos distintos', (s) => Object.keys(s.stats.modes).length >= 10],
-  ['modes_17', 'Coleccionista de modos', 'Prueba los 17 modos', (s) => Object.keys(s.stats.modes).length >= 17],
+  ['modes_12', 'Todoterreno', 'Prueba 12 modos distintos', (s) => Object.keys(s.stats.modes).length >= 12],
+  ['modes_19', 'Coleccionista de modos', 'Prueba los 19 modos', (s) => Object.keys(s.stats.modes).length >= 19],
   ['level_3', 'Nivel 3', 'Alcanza nivel 3', (s) => s.level >= 3],
   ['level_5', 'Nivel 5', 'Alcanza nivel 5', (s) => s.level >= 5],
   ['level_10', 'Nivel 10', 'Alcanza nivel 10', (s) => s.level >= 10],
   ['cos_3', 'Estilo neón', 'Equipa o compra cosméticos', (s) => s.unlocked.chibis.length + s.unlocked.arenas.length + s.unlocked.frames.length >= 6],
-  ['cos_6', 'Vitrina llena', 'Desbloquea 6 extras', (s) => s.unlocked.chibis.length + s.unlocked.arenas.length + s.unlocked.frames.length >= 10],
   ['stars_500', 'Ahorrador estelar', 'Acumula 500 estrellas', (s) => s.stars >= 500],
 ];
 
@@ -120,12 +123,15 @@ function defaultMissions(date) {
 
 export function createDefaultState() {
   return {
-    version: 7,
+    version: 8,
     xp: 0,
     level: 1,
     stars: 120,
     player1: 'Cassiel',
     player2: 'Luisa',
+    player1Chibi: 'nova',
+    player2Chibi: 'kaito',
+    graphicsMode: '3d',
     audio: { muted: false, musicVol: 0.25, sfxVol: 0.55 },
     stats: {
       games: 0,
@@ -142,6 +148,8 @@ export function createDefaultState() {
     missions: defaultMissions(todayISO()),
     achievements: [],
     trophies: [],
+    recentQuestionIds: [],
+    onlineHistory: [],
     unlocked: {
       chibis: ['nova', 'kaito'],
       arenas: ['coliseo', 'observatorio'],
@@ -156,55 +164,8 @@ export function createDefaultState() {
   };
 }
 
-export function loadState() {
-  let state = null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        state = mergeDefaults(createDefaultState(), parsed);
-      }
-    }
-  } catch {
-    // Fallback a default
-  }
-
-  if (!state) {
-    state = createDefaultState();
-    // Migración segura desde claves heredadas v6 / v7 preliminar
-    try {
-      const legacyBest = Number(localStorage.getItem('dueloBest') || 0);
-      if (legacyBest > 0) {
-        state.stats.bestScore = Math.max(state.stats.bestScore, legacyBest);
-        state.migratedFromLegacy = true;
-      }
-      const legacyAch = JSON.parse(localStorage.getItem('v7ach') || '[]');
-      if (Array.isArray(legacyAch) && legacyAch.length > 0) {
-        state.stars += Math.min(200, legacyAch.length * 10);
-        state.migratedFromLegacy = true;
-      }
-      const legacyCos = localStorage.getItem('v7cos') || '';
-      if (legacyCos.includes('70deg')) state.equipped.frame = 'atardecer';
-      else if (legacyCos.includes('140deg')) state.equipped.frame = 'esmeralda';
-      else if (legacyCos.includes('220deg')) state.equipped.frame = 'galaxia';
-    } catch {
-      // Ignorar errores de migración
-    }
-    saveState(state);
-  }
-
-  // Renovar misiones si cambió el día
-  const today = todayISO();
-  if (!state.missions || state.missions.date !== today) {
-    state.missions = defaultMissions(today);
-    saveState(state);
-  }
-  return state;
-}
-
 function mergeDefaults(base, patch) {
-  const out = { ...base, ...patch };
+  const out = { ...base, ...patch, version: 8 };
   out.audio = { ...base.audio, ...(patch.audio || {}) };
   out.stats = {
     ...base.stats,
@@ -223,9 +184,79 @@ function mergeDefaults(base, patch) {
     frames: Array.isArray(patch.unlocked?.frames) ? Array.from(new Set([...base.unlocked.frames, ...patch.unlocked.frames])) : base.unlocked.frames,
   };
   out.equipped = { ...base.equipped, ...(patch.equipped || {}) };
+  out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
+  out.player2Chibi = patch.player2Chibi || 'kaito';
+  out.graphicsMode = patch.graphicsMode === '2d' ? '2d' : '3d';
+  out.recentQuestionIds = Array.isArray(patch.recentQuestionIds) ? patch.recentQuestionIds.slice(-60) : [];
+  out.onlineHistory = Array.isArray(patch.onlineHistory) ? patch.onlineHistory.slice(0, 10) : [];
   out.achievements = Array.isArray(patch.achievements) ? patch.achievements : [];
   out.trophies = Array.isArray(patch.trophies) ? patch.trophies : [];
   return out;
+}
+
+export function loadState() {
+  let state = null;
+
+  // 1) Intentar v8
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state = mergeDefaults(createDefaultState(), parsed);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // 2) Migración segura desde v7 si no hay v8 todavía
+  if (!state) {
+    try {
+      const rawV7 = localStorage.getItem(LEGACY_V7_KEY);
+      if (rawV7) {
+        const parsedV7 = JSON.parse(rawV7);
+        if (parsedV7 && typeof parsedV7 === 'object') {
+          state = mergeDefaults(createDefaultState(), parsedV7);
+          state.migratedFromLegacy = true;
+          saveState(state);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 3) Migración desde claves heredadas v6 / v7 preliminar
+  if (!state) {
+    state = createDefaultState();
+    try {
+      const legacyBest = Number(localStorage.getItem('dueloBest') || 0);
+      if (legacyBest > 0) {
+        state.stats.bestScore = Math.max(state.stats.bestScore, legacyBest);
+        state.migratedFromLegacy = true;
+      }
+      const legacyAch = JSON.parse(localStorage.getItem('v7ach') || '[]');
+      if (Array.isArray(legacyAch) && legacyAch.length > 0) {
+        state.stars += Math.min(200, legacyAch.length * 10);
+        state.migratedFromLegacy = true;
+      }
+      const legacyCos = localStorage.getItem('v7cos') || '';
+      if (legacyCos.includes('70deg')) state.equipped.frame = 'atardecer';
+      else if (legacyCos.includes('140deg')) state.equipped.frame = 'esmeralda';
+      else if (legacyCos.includes('220deg')) state.equipped.frame = 'galaxia';
+    } catch {
+      // ignore
+    }
+    saveState(state);
+  }
+
+  const today = todayISO();
+  if (!state.missions || state.missions.date !== today) {
+    state.missions = defaultMissions(today);
+    saveState(state);
+  }
+  return state;
 }
 
 export function saveState(state) {
@@ -236,12 +267,23 @@ export function saveState(state) {
   }
 }
 
+export function recordRecentQuestions(state, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return;
+  const merged = Array.from(new Set([...(state.recentQuestionIds || []), ...ids]));
+  state.recentQuestionIds = merged.slice(-60);
+  saveState(state);
+}
+
+export function recordOnlineHistory(state, entry) {
+  state.onlineHistory = [entry, ...(state.onlineHistory || [])].slice(0, 10);
+  saveState(state);
+}
+
 export function xpForNextLevel(level) {
   return 180 + (level - 1) * 90;
 }
 
 export function recordMatchResult(state, result) {
-  // result: { mode, score, correct, wrong, maxStreak, won, bossDefeated, catHits }
   const s = state;
   s.stats.games += 1;
   if (result.won) s.stats.wins += 1;
@@ -258,7 +300,6 @@ export function recordMatchResult(state, result) {
     });
   }
 
-  // Reto diario
   if (result.mode === 'diario') {
     const today = todayISO();
     if (!s.daily.history.includes(today)) {
@@ -269,7 +310,6 @@ export function recordMatchResult(state, result) {
     }
   }
 
-  // Misiones diarias
   const today = todayISO();
   if (!s.missions || s.missions.date !== today) s.missions = defaultMissions(today);
   s.missions.items.forEach((m) => {
@@ -278,7 +318,6 @@ export function recordMatchResult(state, result) {
     if (m.id === 'm_streak') m.progress = Math.max(m.progress, Math.min(m.target, result.maxStreak || 0));
   });
 
-  // XP & Estrellas
   const xpGain = Math.round(35 + (result.correct || 0) * 14 + (result.won ? 40 : 0) + Math.min(60, (result.maxStreak || 0) * 6));
   const starsGain = Math.round(18 + (result.correct || 0) * 6 + (result.won ? 25 : 0));
   s.xp += xpGain;
@@ -291,7 +330,6 @@ export function recordMatchResult(state, result) {
     leveledUp = true;
   }
 
-  // Logros nuevos
   const newAch = [];
   ACHIEVEMENTS.forEach((a) => {
     if (!s.achievements.includes(a.id) && a.check(s)) {
@@ -301,7 +339,6 @@ export function recordMatchResult(state, result) {
     }
   });
 
-  // Trofeos nuevos
   const modeCount = Object.keys(s.stats.modes).length;
   const extraCos = s.unlocked.chibis.length - 2 + (s.unlocked.arenas.length - 2) + (s.unlocked.frames.length - 1);
   const trophyChecks = {
@@ -314,7 +351,7 @@ export function recordMatchResult(state, result) {
     t_daily: s.daily.history.length >= 1,
     t_modes5: modeCount >= 5,
     t_modes12: modeCount >= 12,
-    t_modes17: modeCount >= 17,
+    t_modes19: modeCount >= 19,
     t_score1500: s.stats.bestScore >= 1500,
     t_collector: extraCos >= 8,
   };
@@ -326,7 +363,6 @@ export function recordMatchResult(state, result) {
     }
   });
 
-  // También actualizar dueloBest para compatibilidad
   try {
     const prev = Number(localStorage.getItem('dueloBest') || 0);
     if (s.stats.bestScore > prev) localStorage.setItem('dueloBest', String(s.stats.bestScore));
@@ -341,7 +377,7 @@ export function recordMatchResult(state, result) {
 export function exportBackup(state) {
   return JSON.stringify(
     {
-      app: 'duelo-cultura-v7',
+      app: 'duelo-cultura-v8',
       exportedAt: new Date().toISOString(),
       data: state,
     },
