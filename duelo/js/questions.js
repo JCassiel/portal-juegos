@@ -1,5 +1,5 @@
-// Banco de preguntas v8 de Duelo Cultura — 1,000+ preguntas curadas en español (es-MX)
-// organizadas en 8 módulos por categoría bajo ./bank/.
+// Banco de preguntas v8.1 de Duelo Cultura — fusión completa del banco curado v8 (1,116)
+// + todas las preguntas únicas y formatos especiales del v6 original (Duelo_Cultura_v6.html).
 
 import { ARTE } from './bank/arte.js';
 import { CIENCIA } from './bank/ciencia.js';
@@ -9,6 +9,18 @@ import { GEOGRAFIA } from './bank/geografia.js';
 import { HISTORIA } from './bank/historia.js';
 import { MEXICO } from './bank/mexico.js';
 import { TECNOLOGIA } from './bank/tecnologia.js';
+import { V6_CLASSIC } from './bank/v6_classic.js';
+import {
+  BASTA_CATEGORIES,
+  HOT_POTATO_PROMPTS,
+  V6_APPROX,
+  V6_EMOJIS,
+  V6_HANGMAN,
+  V6_MELODY,
+  V6_VF,
+} from './bank/v6_specials.js';
+
+export { BASTA_CATEGORIES, HOT_POTATO_PROMPTS, V6_APPROX, V6_EMOJIS, V6_MELODY, V6_VF };
 
 export const CATEGORIES = [
   { id: 'Geografía', label: '🌎 Geografía', color: '#22d3ee', arena: 'observatorio' },
@@ -32,9 +44,24 @@ const SOURCES = [
   ['Tecnología y Mundo', 'tec', TECNOLOGIA],
 ];
 
+function normKey(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export const QUESTIONS = [];
+const seenQ = new Set();
+
 for (const [cat, prefix, list] of SOURCES) {
   list.forEach((item, idx) => {
+    const k = normKey(item[1]);
+    if (seenQ.has(k)) return;
+    seenQ.add(k);
     QUESTIONS.push({
       id: `${prefix}_${idx + 1}`,
       cat,
@@ -47,8 +74,24 @@ for (const [cat, prefix, list] of SOURCES) {
   });
 }
 
-// Palabras para el modo Ahorcado Cultural
-export const HANGMAN_WORDS = [
+// Fusionar las preguntas únicas de CLASSIC_BANK del v6 original
+V6_CLASSIC.forEach((item, idx) => {
+  const k = normKey(item[2]);
+  if (seenQ.has(k)) return;
+  seenQ.add(k);
+  QUESTIONS.push({
+    id: `v6_${idx + 1}`,
+    cat: item[1],
+    diff: item[0],
+    q: item[2],
+    opts: item[3],
+    ans: item[4],
+    exp: item[5],
+  });
+});
+
+// Palabras base v8 + las 100 palabras del v6 original (sin duplicar)
+const BASE_HANGMAN = [
   { word: 'TENOCHTITLAN', display: 'TENOCHTITLÁN', cat: 'México', clue: 'Gran capital mexica fundada sobre un islote.' },
   { word: 'ACROPOLIS', display: 'ACRÓPOLIS', cat: 'Historia', clue: 'Ciudadela alta más famosa de la antigua Atenas.' },
   { word: 'CHICHENITZA', display: 'CHICHÉN ITZÁ', cat: 'México', clue: 'Zona maya donde se alza la pirámide de Kukulkán.' },
@@ -81,7 +124,15 @@ export const HANGMAN_WORDS = [
   { word: 'TEATRO', display: 'TEATRO', cat: 'Arte', clue: 'Arte escénico donde se representan obras en vivo.' },
 ];
 
-// Retos rápidos para modo Basta Precisión
+const seenHang = new Set();
+export const HANGMAN_WORDS = [];
+for (const h of [...V6_HANGMAN, ...BASE_HANGMAN]) {
+  const k = String(h.word || '').toUpperCase().trim();
+  if (!k || seenHang.has(k)) continue;
+  seenHang.add(k);
+  HANGMAN_WORDS.push(h);
+}
+
 export const BASTA_ITEMS = [
   { letter: 'M', cat: 'Ciencia', prompt: 'Con la M: planeta rojo del sistema solar', opts: ['Mercurio', 'Marte', 'Metano', 'Mimas'], ans: 1, exp: 'Marte es el cuarto planeta del sistema solar.' },
   { letter: 'G', cat: 'México', prompt: 'Con la G: capital del estado de Jalisco', opts: ['Guanajuato', 'Guaymas', 'Guadalajara', 'Guerrero'], ans: 2, exp: 'Guadalajara es la Perla Tapatía.' },
@@ -157,16 +208,13 @@ export function pickQuestions({
     base = base.concat(shuffle(globalMore, rng));
   }
 
-  // En partidas no deterministas, priorizar preguntas no vistas recientemente
   let fresh = base.filter((q) => !recentSet.has(q.id));
   if (fresh.length < count) {
     fresh = fresh.concat(shuffle(base.filter((q) => recentSet.has(q.id)), rng));
   }
   const pool = fresh;
 
-  if (!progressive) {
-    return shuffle(pool, rng).slice(0, Math.min(count, pool.length));
-  }
+  if (!progressive) return shuffle(pool, rng).slice(0, Math.min(count, pool.length));
 
   const d1 = shuffle(pool.filter((q) => q.diff === 1), rng);
   const d2 = shuffle(pool.filter((q) => q.diff === 2), rng);

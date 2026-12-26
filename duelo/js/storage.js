@@ -1,15 +1,39 @@
-// Persistencia v8 con migración automática desde v7 (dueloCulturaV7) y claves heredadas (dueloBest, v7ach, v7cos).
+// Persistencia v8.1 con migración automática desde v7 (dueloCulturaV7), v6 (duelo_cg_show_v5 / v4) y claves heredadas.
 
 export const STORAGE_KEY = 'dueloCulturaV8';
 export const LEGACY_V7_KEY = 'dueloCulturaV7';
+export const LEGACY_V6_KEYS = ['duelo_cg_show_v5', 'duelo_cg_show_v4'];
 
 export const CHIBIS = [
   { id: 'nova', name: 'Nova', color: '#22d3ee', accent: '#4ade80', shape: 'antenna', cost: 0, desc: 'Androide neón equilibrada' },
   { id: 'kaito', name: 'Kaito', color: '#f0abfc', accent: '#fbbf24', shape: 'crown', cost: 0, desc: 'Maestro de duelos arcade' },
+  { id: 'capibara', name: 'Capibara', color: '#b47b4e', accent: '#fde68a', shape: 'ears', cost: 0, desc: 'Clásico v6: zen y veloz' },
+  { id: 'luchador', name: 'Luchador', color: '#ef4444', accent: '#fbbf24', shape: 'horns', cost: 0, desc: 'Clásico v6: ícono del ring' },
+  { id: 'michi', name: 'Michi', color: '#f472b6', accent: '#e0f2fe', shape: 'ears', cost: 80, desc: 'Clásico v6: gato curioso' },
+  { id: 'lomito', name: 'Lomito', color: '#f59e0b', accent: '#fef3c7', shape: 'ears', cost: 80, desc: 'Clásico v6: leal y listo' },
+  { id: 'elote', name: 'Elote', color: '#fde047', accent: '#16a34a', shape: 'plume', cost: 110, desc: 'Clásico v6: con chile y limón' },
+  { id: 'concha', name: 'Concha', color: '#fb923c', accent: '#fef3c7', shape: 'halo', cost: 110, desc: 'Clásico v6: pan dulce legendario' },
+  { id: 'calaverita', name: 'Calaverita', color: '#e2e8f0', accent: '#ec4899', shape: 'crown', cost: 140, desc: 'Clásico v6: azúcar y neón' },
   { id: 'maya', name: 'Maya', color: '#34d399', accent: '#fbbf24', shape: 'plume', cost: 120, desc: 'Exploradora de culturas' },
   { id: 'rex', name: 'Rex', color: '#fb7185', accent: '#fde68a', shape: 'horns', cost: 200, desc: 'Retador del Jefe Neón' },
   { id: 'luna', name: 'Luna', color: '#a78bfa', accent: '#67e8f9', shape: 'ears', cost: 260, desc: 'Estratega del observatorio' },
   { id: 'jefe', name: 'Jefe Ω', color: '#f59e0b', accent: '#ef4444', shape: 'visor', cost: 400, desc: 'Jefe final desbloqueable' },
+];
+
+export const ACCESSORIES = [
+  { id: 'none', name: 'Sin accesorio', cost: 0, icon: '🚫' },
+  { id: 'lentes', name: 'Lentes de sol', cost: 0, icon: '🕶️' },
+  { id: 'sombrero', name: 'Sombrero charro', cost: 90, icon: '🤠' },
+  { id: 'estetoscopio', name: 'Estetoscopio', cost: 100, icon: '🩺' },
+  { id: 'audifonos', name: 'Audífonos gamer', cost: 120, icon: '🎧' },
+  { id: 'corona', name: 'Corona de fuego', cost: 180, icon: '👑' },
+  { id: 'aureola', name: 'Aureola neón', cost: 150, icon: '😇' },
+];
+
+export const BOSSES = [
+  { id: 'dragon', name: 'Dragón Neón', color: '#ef4444', accent: '#fbbf24', hp: 8, icon: '🐉' },
+  { id: 'robot', name: 'Mecha-Bot', color: '#38bdf8', accent: '#f0abfc', hp: 9, icon: '🤖' },
+  { id: 'octopus', name: 'Pulpo Cósmico', color: '#a855f7', accent: '#4ade80', hp: 10, icon: '🐙' },
 ];
 
 export const ARENAS = [
@@ -39,8 +63,8 @@ export const TROPHIES = [
   { id: 't_boss', name: 'Cazajefes', icon: '👹', desc: 'Derrota al Jefe Final' },
   { id: 't_daily', name: 'Constancia', icon: '📅', desc: 'Completa el Reto Diario' },
   { id: 't_modes5', name: 'Explorador', icon: '🧭', desc: 'Juega 5 modos distintos' },
-  { id: 't_modes12', name: 'Maestro Arcade', icon: '🎮', desc: 'Juega 12 modos distintos' },
-  { id: 't_modes19', name: 'Leyenda Total', icon: '👑', desc: 'Juega los 19 modos' },
+  { id: 't_modes15', name: 'Maestro Arcade', icon: '🎮', desc: 'Juega 15 modos distintos' },
+  { id: 't_modes26', name: 'Leyenda Total', icon: '👑', desc: 'Juega los 26 modos' },
   { id: 't_score1500', name: 'Élite 1500', icon: '💎', desc: 'Supera 1,500 pts en una partida' },
   { id: 't_collector', name: 'Coleccionista', icon: '✨', desc: 'Desbloquea 8 cosméticos extra' },
 ];
@@ -72,12 +96,14 @@ const ACH_BASE = [
   ['mode_pasar', 'Pasar y Jugar', 'Juega Pasar y Jugar 2P', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
   ['mode_coop', 'Equipo unido', 'Juega Cooperativo 2P', (s) => (s.stats.modes.coop_2p || 0) >= 1],
   ['mode_online', 'Retador Online', 'Juega un duelo por código', (s) => (s.stats.modes.online || 0) >= 1],
-  ['mode_vs_cpu', 'Vs Máquina', 'Juega Duelo vs CPU', (s) => (s.stats.modes.vs_cpu || 0) >= 1],
+  ['mode_cup', 'Copa Arcade Mix', 'Juega Copa Arcade Mix', (s) => (s.stats.modes.cup || 0) >= 1],
+  ['mode_school', 'Graduado', 'Juega Escala Escolar', (s) => (s.stats.modes.school || 0) >= 1],
+  ['mode_auction', 'Apostador', 'Juega Apuesta / Subasta', (s) => (s.stats.modes.auction || 0) >= 1],
+  ['mode_buzzer', 'Mano rápida', 'Juega Duelo de Timbre', (s) => (s.stats.modes.buzzer || 0) >= 1],
+  ['mode_steal', 'Maestro del robo', 'Juega Robo / Doble', (s) => (s.stats.modes.steal || 0) >= 1],
+  ['mode_blitz', 'Sprint 60s', 'Juega Ráfaga 60s', (s) => (s.stats.modes.blitz || 0) >= 1],
+  ['mode_bomb', 'Artificiero', 'Juega Bomba Reloj', (s) => (s.stats.modes.bomb || 0) >= 1],
   ['mode_jefe', 'Frente al Jefe', 'Juega Jefe Final', (s) => (s.stats.modes.jefe || 0) >= 1],
-  ['mode_torneo', 'Copa iniciada', 'Juega Torneo Copa', (s) => (s.stats.modes.torneo || 0) >= 1],
-  ['mode_fiebre', 'Fever total', 'Juega Fever x2', (s) => (s.stats.modes.fiebre || 0) >= 1],
-  ['mode_carrera', 'Piloto turbo', 'Juega Carrera Turbo', (s) => (s.stats.modes.carrera || 0) >= 1],
-  ['mode_papa', 'Papa esquivada', 'Juega Papa Caliente', (s) => (s.stats.modes.papa || 0) >= 1],
   ['mode_diario', 'Reto diario', 'Completa un Reto Diario', (s) => s.daily.history.length >= 1],
   ['mode_ruleta', 'Ruleta afortunada', 'Juega Ruleta Cultural', (s) => (s.stats.modes.ruleta || 0) >= 1],
   ['mode_ahorcado', 'Ahorcado pro', 'Juega Ahorcado Cultural', (s) => (s.stats.modes.ahorcado || 0) >= 1],
@@ -95,12 +121,10 @@ const ACH_BASE = [
   ['daily_3', '3 días seguidos', 'Racha diaria de 3 días', (s) => s.daily.streak >= 3],
   ['daily_7', '7 días seguidos', 'Racha diaria de 7 días', (s) => s.daily.streak >= 7],
   ['modes_5', 'Multiusos', 'Prueba 5 modos distintos', (s) => Object.keys(s.stats.modes).length >= 5],
-  ['modes_12', 'Todoterreno', 'Prueba 12 modos distintos', (s) => Object.keys(s.stats.modes).length >= 12],
-  ['modes_19', 'Coleccionista de modos', 'Prueba los 19 modos', (s) => Object.keys(s.stats.modes).length >= 19],
+  ['modes_15', 'Todoterreno', 'Prueba 15 modos distintos', (s) => Object.keys(s.stats.modes).length >= 15],
+  ['modes_26', 'Coleccionista Total', 'Prueba los 26 modos', (s) => Object.keys(s.stats.modes).length >= 26],
   ['level_3', 'Nivel 3', 'Alcanza nivel 3', (s) => s.level >= 3],
   ['level_5', 'Nivel 5', 'Alcanza nivel 5', (s) => s.level >= 5],
-  ['level_10', 'Nivel 10', 'Alcanza nivel 10', (s) => s.level >= 10],
-  ['cos_3', 'Estilo neón', 'Equipa o compra cosméticos', (s) => s.unlocked.chibis.length + s.unlocked.arenas.length + s.unlocked.frames.length >= 6],
   ['stars_500', 'Ahorrador estelar', 'Acumula 500 estrellas', (s) => s.stars >= 500],
 ];
 
@@ -126,12 +150,15 @@ export function createDefaultState() {
     version: 8,
     xp: 0,
     level: 1,
-    stars: 120,
+    stars: 160,
     player1: 'Cassiel',
     player2: 'Luisa',
     player1Chibi: 'nova',
     player2Chibi: 'kaito',
+    selectedBoss: 'dragon',
     graphicsMode: '3d',
+    ttsEnabled: false,
+    musicStyle: 'funk',
     audio: { muted: false, musicVol: 0.25, sfxVol: 0.55 },
     stats: {
       games: 0,
@@ -150,13 +177,16 @@ export function createDefaultState() {
     trophies: [],
     recentQuestionIds: [],
     onlineHistory: [],
+    savedMatch: null,
     unlocked: {
-      chibis: ['nova', 'kaito'],
+      chibis: ['nova', 'kaito', 'capibara', 'luchador'],
+      accessories: ['none', 'lentes'],
       arenas: ['coliseo', 'observatorio'],
       frames: ['neon'],
     },
     equipped: {
       chibi: 'nova',
+      accessory: 'none',
       arena: 'coliseo',
       frame: 'neon',
     },
@@ -180,13 +210,17 @@ function mergeDefaults(base, patch) {
   };
   out.unlocked = {
     chibis: Array.isArray(patch.unlocked?.chibis) ? Array.from(new Set([...base.unlocked.chibis, ...patch.unlocked.chibis])) : base.unlocked.chibis,
+    accessories: Array.isArray(patch.unlocked?.accessories) ? Array.from(new Set([...base.unlocked.accessories, ...patch.unlocked.accessories])) : base.unlocked.accessories,
     arenas: Array.isArray(patch.unlocked?.arenas) ? Array.from(new Set([...base.unlocked.arenas, ...patch.unlocked.arenas])) : base.unlocked.arenas,
     frames: Array.isArray(patch.unlocked?.frames) ? Array.from(new Set([...base.unlocked.frames, ...patch.unlocked.frames])) : base.unlocked.frames,
   };
   out.equipped = { ...base.equipped, ...(patch.equipped || {}) };
   out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
   out.player2Chibi = patch.player2Chibi || 'kaito';
+  out.selectedBoss = patch.selectedBoss || 'dragon';
   out.graphicsMode = patch.graphicsMode === '2d' ? '2d' : '3d';
+  out.musicStyle = ['funk', 'chip', 'pop', 'retro'].includes(patch.musicStyle) ? patch.musicStyle : 'funk';
+  out.ttsEnabled = Boolean(patch.ttsEnabled);
   out.recentQuestionIds = Array.isArray(patch.recentQuestionIds) ? patch.recentQuestionIds.slice(-60) : [];
   out.onlineHistory = Array.isArray(patch.onlineHistory) ? patch.onlineHistory.slice(0, 10) : [];
   out.achievements = Array.isArray(patch.achievements) ? patch.achievements : [];
@@ -197,7 +231,7 @@ function mergeDefaults(base, patch) {
 export function loadState() {
   let state = null;
 
-  // 1) Intentar v8
+  // 1) Cargar v8
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -210,7 +244,7 @@ export function loadState() {
     // ignore
   }
 
-  // 2) Migración segura desde v7 si no hay v8 todavía
+  // 2) Migración desde v7
   if (!state) {
     try {
       const rawV7 = localStorage.getItem(LEGACY_V7_KEY);
@@ -227,10 +261,41 @@ export function loadState() {
     }
   }
 
-  // 3) Migración desde claves heredadas v6 / v7 preliminar
+  // 3) Migración desde v6 real (duelo_cg_show_v5 / duelo_cg_show_v4) + claves heredadas
   if (!state) {
     state = createDefaultState();
     try {
+      for (const k of LEGACY_V6_KEYS) {
+        const rawV6 = localStorage.getItem(k);
+        if (!rawV6) continue;
+        const v6 = JSON.parse(rawV6);
+        if (v6 && typeof v6 === 'object') {
+          if (Array.isArray(v6.profiles) && v6.profiles.length > 0) {
+            state.player1 = String(v6.profiles[0].name || state.player1).slice(0, 18);
+            const st = v6.profiles[0].stats;
+            if (st) {
+              state.stats.games = Math.max(state.stats.games, Number(st.games) || 0);
+              state.stats.wins = Math.max(state.stats.wins, Number(st.wins) || 0);
+              state.stats.correct = Math.max(state.stats.correct, Number(st.ok || st.correct) || 0);
+              state.stats.bestScore = Math.max(state.stats.bestScore, Number(st.best || st.bestScore) || 0);
+              state.stats.bestStreak = Math.max(state.stats.bestStreak, Number(st.streak || st.bestStreak) || 0);
+            }
+          }
+          if (Array.isArray(v6.profiles) && v6.profiles.length > 1) {
+            state.player2 = String(v6.profiles[1].name || state.player2).slice(0, 18);
+          }
+          if (v6.audio) {
+            if (typeof v6.audio.style === 'string' && ['funk', 'chip', 'pop', 'retro'].includes(v6.audio.style)) {
+              state.musicStyle = v6.audio.style;
+            }
+            if (typeof v6.audio.mVol === 'number') state.audio.musicVol = Math.max(0, Math.min(1, v6.audio.mVol));
+            if (typeof v6.audio.sVol === 'number') state.audio.sfxVol = Math.max(0, Math.min(1, v6.audio.sVol));
+          }
+          state.migratedFromLegacy = true;
+          break;
+        }
+      }
+
       const legacyBest = Number(localStorage.getItem('dueloBest') || 0);
       if (legacyBest > 0) {
         state.stats.bestScore = Math.max(state.stats.bestScore, legacyBest);
@@ -340,7 +405,11 @@ export function recordMatchResult(state, result) {
   });
 
   const modeCount = Object.keys(s.stats.modes).length;
-  const extraCos = s.unlocked.chibis.length - 2 + (s.unlocked.arenas.length - 2) + (s.unlocked.frames.length - 1);
+  const extraCos =
+    (s.unlocked.chibis.length - 4) +
+    (s.unlocked.accessories.length - 2) +
+    (s.unlocked.arenas.length - 2) +
+    (s.unlocked.frames.length - 1);
   const trophyChecks = {
     t_first: s.stats.games >= 1,
     t_five: s.stats.games >= 5,
@@ -350,8 +419,8 @@ export function recordMatchResult(state, result) {
     t_boss: s.stats.bossWins >= 1,
     t_daily: s.daily.history.length >= 1,
     t_modes5: modeCount >= 5,
-    t_modes12: modeCount >= 12,
-    t_modes19: modeCount >= 19,
+    t_modes15: modeCount >= 15,
+    t_modes26: modeCount >= 26,
     t_score1500: s.stats.bestScore >= 1500,
     t_collector: extraCos >= 8,
   };
@@ -377,7 +446,7 @@ export function recordMatchResult(state, result) {
 export function exportBackup(state) {
   return JSON.stringify(
     {
-      app: 'duelo-cultura-v8',
+      app: 'duelo-cultura-v8.1',
       exportedAt: new Date().toISOString(),
       data: state,
     },

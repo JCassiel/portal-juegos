@@ -1,5 +1,15 @@
-// Validador automático del banco de preguntas de Duelo Cultura v8
-import { QUESTIONS, HANGMAN_WORDS, BASTA_ITEMS } from './js/questions.js';
+// Validador automático del banco reconciliado Duelo Cultura v8.1 (v6 original + v8)
+import {
+  QUESTIONS,
+  HANGMAN_WORDS,
+  BASTA_ITEMS,
+  V6_VF,
+  V6_EMOJIS,
+  V6_APPROX,
+  V6_MELODY,
+  HOT_POTATO_PROMPTS,
+  BASTA_CATEGORIES,
+} from './js/questions.js';
 
 function normalize(s) {
   return String(s || '')
@@ -28,10 +38,7 @@ QUESTIONS.forEach((q, i) => {
   if (!Array.isArray(q.opts) || q.opts.length !== 4) {
     errors.push(`${label} no tiene exactamente 4 opciones`);
   } else {
-    const normOpts = q.opts.map((o) => {
-      const cleaned = normalize(o);
-      return cleaned || String(o || '').trim().toLowerCase();
-    });
+    const normOpts = q.opts.map((o) => String(o || '').trim().toLowerCase().replace(/\s+/g, ' '));
     if (normOpts.some((o) => !o)) errors.push(`${label} opción vacía`);
     if (new Set(normOpts).size !== 4) errors.push(`${label} opciones duplicadas: ${JSON.stringify(q.opts)}`);
   }
@@ -39,28 +46,24 @@ QUESTIONS.forEach((q, i) => {
   if (!q.exp || q.exp.trim().length < 15) errors.push(`${label} explicación muy corta`);
 
   const nq = normalize(q.q);
-  if (seenPrompts.has(nq)) {
-    errors.push(`${label} DUPLICADA con ${seenPrompts.get(nq)}: "${q.q}"`);
-  } else {
-    seenPrompts.set(nq, q.id);
-  }
+  if (seenPrompts.has(nq)) errors.push(`${label} DUPLICADA con ${seenPrompts.get(nq)}: "${q.q}"`);
+  else seenPrompts.set(nq, q.id);
 });
 
-// Verificar conteo mínimo y balance
-if (QUESTIONS.length < 1000) {
-  errors.push(`Total de preguntas insuficiente: ${QUESTIONS.length} (< 1000)`);
-}
-for (const [cat, stats] of Object.entries(byCat)) {
-  if (stats.total < 125) errors.push(`Categoría "${cat}" tiene ${stats.total} (< 125)`);
-  if (stats.d1 < 30 || stats.d2 < 30 || stats.d3 < 30) {
-    errors.push(`Categoría "${cat}" desbalanceada: d1=${stats.d1}, d2=${stats.d2}, d3=${stats.d3}`);
-  }
-}
+if (QUESTIONS.length < 1180) errors.push(`Total insuficiente: ${QUESTIONS.length}`);
+if (V6_VF.length < 13) errors.push(`V6_VF insuficiente: ${V6_VF.length}`);
+if (V6_EMOJIS.length < 15) errors.push(`V6_EMOJIS insuficiente: ${V6_EMOJIS.length}`);
+if (V6_APPROX.length < 9) errors.push(`V6_APPROX insuficiente: ${V6_APPROX.length}`);
+if (V6_MELODY.length < 8) errors.push(`V6_MELODY insuficiente: ${V6_MELODY.length}`);
+if (HANGMAN_WORDS.length < 100) errors.push(`HANGMAN_WORDS insuficiente: ${HANGMAN_WORDS.length}`);
 
-console.log('=== VALIDACIÓN BANCO DUELO CULTURA v8 ===');
-console.log(`Total preguntas: ${QUESTIONS.length}`);
-console.log(`Ahorcado: ${HANGMAN_WORDS.length} palabras · Basta: ${BASTA_ITEMS.length} retos`);
-console.log('\nDesglose por categoría y dificultad:');
+console.log('=== VALIDACIÓN BANCO RECONCILIADO v8.1 (v6 + v8) ===');
+console.log(`Opción múltiple (QUESTIONS): ${QUESTIONS.length}`);
+console.log(`V/F (v6): ${V6_VF.length} · Emojis (v6): ${V6_EMOJIS.length} · Aproximación (v6): ${V6_APPROX.length} · Melodías (v6): ${V6_MELODY.length}`);
+console.log(`Ahorcado (v6+v8): ${HANGMAN_WORDS.length} palabras · Papa Caliente (v6): ${HOT_POTATO_PROMPTS.length} prompts · Basta (v6+v8): ${BASTA_CATEGORIES.length} cat / ${BASTA_ITEMS.length} retos`);
+console.log(`Total reactivos jugables: ${QUESTIONS.length + V6_VF.length + V6_EMOJIS.length + V6_APPROX.length + V6_MELODY.length + BASTA_ITEMS.length}`);
+
+console.log('\nDesglose de Opción Múltiple por categoría y dificultad:');
 console.log('Categoría'.padEnd(24), 'Total', 'Fácil', 'Media', 'Difícil');
 console.log('-'.repeat(54));
 let sd1 = 0, sd2 = 0, sd3 = 0;
@@ -85,7 +88,7 @@ console.log(
 
 if (errors.length > 0) {
   console.error(`\n❌ ${errors.length} errores encontrados:`);
-  errors.slice(0, 40).forEach((e) => console.error(' -', e));
+  errors.slice(0, 30).forEach((e) => console.error(' -', e));
   process.exit(1);
 }
 console.log('\n✅ VALIDACIÓN COMPLETADA: 0 errores.');

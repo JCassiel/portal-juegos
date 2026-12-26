@@ -810,6 +810,65 @@ select:focus-visible {
   .hub-tab:last-child { grid-column: span 2; }
 }
 
+/* v6 restored polish: resume banner, buzzer, taunts, screen shake */
+.resume-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1.5px solid var(--gold);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.buzzer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.buzzer-btn {
+  min-height: 92px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.1s ease;
+}
+.buzzer-btn.p1 { background: linear-gradient(145deg, #0891b2, #0e7490); border-color: var(--cyan); }
+.buzzer-btn.p2 { background: linear-gradient(145deg, #be123c, #9d174d); border-color: var(--magenta); }
+.buzzer-btn:active { transform: scale(0.95); filter: brightness(1.18); }
+
+.taunts-row {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.taunt-btn {
+  min-width: 40px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.taunt-btn:hover { border-color: var(--gold); }
+
+@keyframes vpShake {
+  10%, 90% { transform: translate3d(-3px, 2px, 0); }
+  20%, 80% { transform: translate3d(5px, -3px, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 2px, 0); }
+  40%, 60% { transform: translate3d(6px, -2px, 0); }
+}
+body.screen-shake { animation: vpShake 0.34s cubic-bezier(.36,.07,.19,.97) both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

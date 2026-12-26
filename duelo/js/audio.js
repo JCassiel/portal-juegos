@@ -1,39 +1,22 @@
-// Motor de audio procedural WebAudio v8 para Duelo Cultura
+// Motor de audio procedural WebAudio v8.1 para Duelo Cultura
 // - Limitador DynamicsCompressor para evitar saturación en altavoces móviles
-// - 4 temas procedurales: menu, game, tension, victory
-// - Efectos variados sin copyright ni autoplay antes de interacción del usuario
+// - 4 temas de ambiente (menu, game, tension, victory) + 4 estilos v6 (funk, chip, pop, retro)
+// - Reproductor de secuencias MELODY_BANK (v6) y síntesis de voz TTS en es-MX
 
 const SIMON_FREQS = [261.63, 329.63, 392.0, 523.25];
 
+const STYLES = {
+  funk: { wave: 'triangle', bassWave: 'sawtooth', tempoMult: 1.0, filterHz: 380 },
+  chip: { wave: 'square', bassWave: 'square', tempoMult: 0.92, filterHz: 900 },
+  pop: { wave: 'sine', bassWave: 'triangle', tempoMult: 1.06, filterHz: 520 },
+  retro: { wave: 'sawtooth', bassWave: 'triangle', tempoMult: 1.0, filterHz: 320 },
+};
+
 const THEMES = {
-  menu: {
-    tempo: 360,
-    wave: 'sine',
-    notes: [220, 261.63, 329.63, 392, 329.63, 261.63, 246.94, 293.66],
-    bassEvery: 4,
-    gain: 0.048,
-  },
-  game: {
-    tempo: 270,
-    wave: 'triangle',
-    notes: [220, 261.63, 329.63, 293.66, 220, 261.63, 392, 329.63, 196, 246.94, 329.63, 293.66, 174.61, 220, 261.63, 329.63],
-    bassEvery: 4,
-    gain: 0.055,
-  },
-  tension: {
-    tempo: 205,
-    wave: 'triangle',
-    notes: [220, 233.08, 220, 261.63, 220, 233.08, 293.66, 261.63],
-    bassEvery: 2,
-    gain: 0.06,
-  },
-  victory: {
-    tempo: 240,
-    wave: 'triangle',
-    notes: [261.63, 329.63, 392, 523.25, 392, 523.25, 659.25, 523.25],
-    bassEvery: 4,
-    gain: 0.052,
-  },
+  menu: { tempo: 360, notes: [220, 261.63, 329.63, 392, 329.63, 261.63, 246.94, 293.66], bassEvery: 4, gain: 0.044 },
+  game: { tempo: 270, notes: [220, 261.63, 329.63, 293.66, 220, 261.63, 392, 329.63, 196, 246.94, 329.63, 293.66, 174.61, 220, 261.63, 329.63], bassEvery: 4, gain: 0.05 },
+  tension: { tempo: 205, notes: [220, 233.08, 220, 261.63, 220, 233.08, 293.66, 261.63], bassEvery: 2, gain: 0.056 },
+  victory: { tempo: 240, notes: [261.63, 329.63, 392, 523.25, 392, 523.25, 659.25, 523.25], bassEvery: 4, gain: 0.05 },
 };
 
 class AudioEngine {
@@ -48,12 +31,14 @@ class AudioEngine {
     this.step = 0;
     this.musicActive = false;
     this.theme = 'menu';
+    this.style = 'funk';
   }
 
-  configure({ muted, musicVol, sfxVol }) {
+  configure({ muted, musicVol, sfxVol, style }) {
     if (typeof muted === 'boolean') this.muted = muted;
     if (typeof musicVol === 'number') this.musicVol = Math.max(0, Math.min(1, musicVol));
     if (typeof sfxVol === 'number') this.sfxVol = Math.max(0, Math.min(1, sfxVol));
+    if (style && STYLES[style]) this.style = style;
     if (this.muted || this.musicVol <= 0.01) {
       this.stopMusic();
     } else if (this.musicActive && this.unlocked && !this.musicTimer) {
@@ -61,11 +46,17 @@ class AudioEngine {
     }
   }
 
+  setStyle(name) {
+    if (!STYLES[name]) return;
+    this.style = name;
+    if (this.musicActive && this.unlocked && !this.muted && this.musicVol > 0.01) {
+      this._startMusicLoop();
+    }
+  }
+
   unlock() {
     if (this.unlocked && this.ctx) {
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       return;
     }
     try {
@@ -79,12 +70,8 @@ class AudioEngine {
       comp.connect(this.ctx.destination);
       this.master = comp;
       this.unlocked = true;
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-      if (this.musicActive && !this.muted && this.musicVol > 0.01) {
-        this._startMusicLoop();
-      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.musicActive && !this.muted && this.musicVol > 0.01) this._startMusicLoop();
     } catch {
       // Sin soporte AudioContext
     }
@@ -111,9 +98,7 @@ class AudioEngine {
       const gain = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
-      if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
-      }
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
       const vol = gainPeak * this.sfxVol;
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.linearRampToValueAtTime(vol, now + 0.012);
@@ -123,7 +108,40 @@ class AudioEngine {
       osc.start(now);
       osc.stop(now + dur + 0.02);
     } catch {
-      // Ignorar errores transitorios
+      // ignore
+    }
+  }
+
+  // Reproduce secuencias [[freq, dur], ...] de MELODY_BANK v6
+  playMelodySeq(notes) {
+    this.unlock();
+    if (!Array.isArray(notes) || !this.ctx || this.muted) return;
+    let offset = 0;
+    notes.forEach(([freq, dur]) => {
+      const d = Number(dur) || 0.24;
+      if (freq > 0) this._tone(freq, d * 0.9, 'triangle', 0.22, offset);
+      offset += d;
+    });
+  }
+
+  speakText(text, enabled = true) {
+    if (!enabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text));
+      u.lang = 'es-MX';
+      u.rate = 1.04;
+      window.speechSynthesis.speak(u);
+    } catch {
+      // ignore
+    }
+  }
+
+  stopSpeak() {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch {
+      // ignore
     }
   }
 
@@ -144,6 +162,9 @@ class AudioEngine {
   _startMusicLoop() {
     this.stopMusic();
     const cfg = THEMES[this.theme] || THEMES.game;
+    const st = STYLES[this.style] || STYLES.funk;
+    const tempo = Math.round(cfg.tempo * st.tempoMult);
+
     this.musicTimer = setInterval(() => {
       if (this.muted || this.musicVol <= 0.01 || !this.ctx || document.hidden) return;
       if (this.ctx.state !== 'running') return;
@@ -152,49 +173,46 @@ class AudioEngine {
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
-      osc.type = this.step % 4 === 0 ? cfg.wave : 'sine';
+      osc.type = this.step % 4 === 0 ? st.wave : 'sine';
       osc.frequency.setValueAtTime(freq, now);
-      const v = cfg.gain * this.musicVol;
+      const v = (st.wave === 'square' ? cfg.gain * 0.65 : cfg.gain) * this.musicVol;
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(v, now + 0.022);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + cfg.tempo / 1000 * 0.92);
+      gain.gain.linearRampToValueAtTime(v, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + tempo / 1000 * 0.9);
       osc.connect(gain);
       gain.connect(this._dest());
       osc.start(now);
-      osc.stop(now + cfg.tempo / 1000 + 0.02);
+      osc.stop(now + tempo / 1000 + 0.02);
 
       if (this.step % cfg.bassEvery === 0) {
         const bass = this.ctx.createOscillator();
         const bg = this.ctx.createGain();
         const filter = this.ctx.createBiquadFilter();
-        bass.type = 'sawtooth';
+        bass.type = st.bassWave;
         bass.frequency.setValueAtTime(freq / 2, now);
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(this.theme === 'tension' ? 420 : 320, now);
+        filter.frequency.setValueAtTime(this.theme === 'tension' ? st.filterHz + 120 : st.filterHz, now);
         const bv = 0.022 * this.musicVol;
         bg.gain.setValueAtTime(0.0001, now);
         bg.gain.linearRampToValueAtTime(bv, now + 0.02);
-        bg.gain.exponentialRampToValueAtTime(0.0001, now + cfg.tempo / 1000 * 1.6);
+        bg.gain.exponentialRampToValueAtTime(0.0001, now + tempo / 1000 * 1.5);
         bass.connect(filter);
         filter.connect(bg);
         bg.connect(this._dest());
         bass.start(now);
-        bass.stop(now + cfg.tempo / 1000 * 1.7);
+        bass.stop(now + tempo / 1000 * 1.6);
       }
-
       this.step++;
-    }, cfg.tempo);
+    }, tempo);
   }
 
   play(name, extra = 0) {
     if (this.muted || this.sfxVol <= 0.01 || !this.ctx) return;
     switch (name) {
-      case 'click':
-        this._tone(620, 0.06, 'sine', 0.08);
-        break;
-      case 'turnSwitch':
-        this._tone(420, 0.09, 'triangle', 0.1, 0, 580);
-        break;
+      case 'click': this._tone(620, 0.06, 'sine', 0.08); break;
+      case 'buzz': this._tone(780, 0.14, 'square', 0.12, 0, 520); break;
+      case 'taunt': this._tone(440, 0.08, 'triangle', 0.1, 0, 680); break;
+      case 'turnSwitch': this._tone(420, 0.09, 'triangle', 0.1, 0, 580); break;
       case 'correct':
         this._tone(523.25, 0.11, 'triangle', 0.14, 0);
         this._tone(659.25, 0.11, 'triangle', 0.14, 0.065);
@@ -210,12 +228,8 @@ class AudioEngine {
         this._tone(220, 0.16, 'sawtooth', 0.1, 0, 140);
         this._tone(160, 0.24, 'sawtooth', 0.09, 0.12, 95);
         break;
-      case 'tick':
-        this._tone(880, 0.045, 'square', 0.045);
-        break;
-      case 'countdown':
-        this._tone(extra > 0 ? 520 : 880, extra > 0 ? 0.1 : 0.22, 'triangle', 0.13);
-        break;
+      case 'tick': this._tone(880, 0.045, 'square', 0.045); break;
+      case 'countdown': this._tone(extra > 0 ? 520 : 880, extra > 0 ? 0.1 : 0.22, 'triangle', 0.13); break;
       case 'fever':
         this._tone(440, 0.1, 'triangle', 0.14, 0);
         this._tone(554.37, 0.1, 'triangle', 0.14, 0.06);
@@ -231,25 +245,18 @@ class AudioEngine {
         this._tone(420, 0.12, 'square', 0.08, 0.05, 180);
         break;
       case 'victory':
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-          this._tone(f, 0.25, 'triangle', 0.15, i * 0.095);
-        });
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this._tone(f, 0.25, 'triangle', 0.15, i * 0.095));
         break;
       case 'defeat':
-        [329.63, 293.66, 261.63, 196.0].forEach((f, i) => {
-          this._tone(f, 0.22, 'sawtooth', 0.085, i * 0.11);
-        });
+        [329.63, 293.66, 261.63, 196.0].forEach((f, i) => this._tone(f, 0.22, 'sawtooth', 0.085, i * 0.11));
         break;
-      case 'spin':
-        this._tone(360 + (extra % 5) * 70, 0.055, 'sine', 0.085);
-        break;
+      case 'spin': this._tone(360 + (extra % 5) * 70, 0.055, 'sine', 0.085); break;
       case 'simon': {
         const idx = Math.max(0, Math.min(3, extra | 0));
         this._tone(SIMON_FREQS[idx], 0.22, 'triangle', 0.18);
         break;
       }
-      default:
-        break;
+      default: break;
     }
   }
 }

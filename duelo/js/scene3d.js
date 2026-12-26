@@ -199,7 +199,7 @@ export class Stage3D {
     this.arenaGroup.add(this.backRing);
   }
 
-  _buildChibi(def) {
+  _buildChibi(def, accessoryId = 'none') {
     const group = new THREE.Group();
     const mainColor = hexNum(def.color);
     const accentColor = hexNum(def.accent);
@@ -301,6 +301,45 @@ export class Stage3D {
       group.add(halo);
     }
 
+    // Accesorio cosmético v6
+    if (accessoryId === 'lentes') {
+      const glMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+      const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), glMat);
+      l1.position.set(-0.22, 1.58, 0.68);
+      const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), glMat);
+      l2.position.set(0.22, 1.58, 0.68);
+      group.add(l1, l2);
+    } else if (accessoryId === 'sombrero') {
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.07, 20), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+      brim.position.set(0, 2.14, 0);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.42, 16), new THREE.MeshStandardMaterial({ color: 0x9a3412 }));
+      top.position.set(0, 2.34, 0);
+      group.add(brim, top);
+    } else if (accessoryId === 'audifonos') {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.06, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x22d3ee }));
+      band.position.set(0, 1.62, 0);
+      const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0xf0abfc }));
+      cupL.rotation.z = Math.PI / 2;
+      cupL.position.set(-0.66, 1.58, 0);
+      const cupR = cupL.clone();
+      cupR.position.x = 0.66;
+      group.add(band, cupL, cupR);
+    } else if (accessoryId === 'corona') {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.45, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      c.position.set(0, 2.36, 0);
+      group.add(c);
+    } else if (accessoryId === 'aureola') {
+      const h = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      h.rotation.x = Math.PI / 2;
+      h.position.set(0, 2.42, 0);
+      group.add(h);
+    } else if (accessoryId === 'estetoscopio') {
+      const tube = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.045, 8, 20), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      tube.rotation.x = Math.PI / 2;
+      tube.position.set(0, 1.05, 0.04);
+      group.add(tube);
+    }
+
     const footHalo = new THREE.Mesh(
       new THREE.RingGeometry(0.55, 0.76, 28),
       new THREE.MeshBasicMaterial({ color: mainColor, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
@@ -320,7 +359,7 @@ export class Stage3D {
     }
   }
 
-  setCharacters(leftId, rightId, dual = false) {
+  setCharacters(leftId, rightId, dual = false, leftAcc = 'none', rightAcc = 'none') {
     this.leftId = leftId || 'nova';
     this.rightId = rightId || 'kaito';
     this.dual = Boolean(dual);
@@ -329,13 +368,13 @@ export class Stage3D {
     while (this.chibiGroup.children.length > 0) {
       this.chibiGroup.remove(this.chibiGroup.children[0]);
     }
-    this.leftChibi = this._buildChibi(getChibiDef(this.leftId));
+    this.leftChibi = this._buildChibi(getChibiDef(this.leftId), leftAcc);
     this.chibiGroup.add(this.leftChibi);
 
     if (this.dual) {
       this.leftChibi.position.set(-1.55, 0, 0);
       this.leftChibi.rotation.y = 0.34;
-      this.rightChibi = this._buildChibi(getChibiDef(this.rightId));
+      this.rightChibi = this._buildChibi(getChibiDef(this.rightId), rightAcc);
       this.rightChibi.position.set(1.55, 0, 0);
       this.rightChibi.rotation.y = -0.34;
       this.chibiGroup.add(this.rightChibi);
