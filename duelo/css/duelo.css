@@ -324,13 +324,13 @@ body.in-game .topbar { display: none !important; }
 
 .hero-stage-wrap {
   width: 100%;
-  height: 176px;
+  height: 192px;
   border-radius: 18px;
   overflow: hidden;
   border: 1px solid rgba(112, 74, 46, 0.1);
 }
 @media (min-width: 720px) {
-  .hero-stage-wrap { height: 205px; }
+  .hero-stage-wrap { height: 212px; }
 }
 
 .hero-player-bar {
@@ -1584,7 +1584,25 @@ body.in-game .topbar { display: none !important; }
 .preview-stage-wrap .cs-bubble,
 .res-stage-wrap .cs-bubble {
   bottom: auto;
-  top: -28px;
+  top: 12px;
+  left: calc(50% + 44px);
+  transform: none;
+}
+.hero-stage-wrap .cs-right .cs-bubble,
+.preview-stage-wrap .cs-right .cs-bubble,
+.res-stage-wrap .cs-right .cs-bubble {
+  left: auto;
+  right: calc(50% + 44px);
+  transform: none;
+}
+@media (max-width: 420px) {
+  .hero-stage-wrap .cs-bubble,
+  .preview-stage-wrap .cs-bubble,
+  .res-stage-wrap .cs-bubble {
+    left: 50%;
+    top: 4px;
+    transform: translateX(-50%);
+  }
 }
 .stage-wrap .cs-bubble {
   bottom: auto;
