@@ -1,4 +1,4 @@
-// Duelo Online por Código / Enlace (Determinista Asíncrono) + sonda opcional para KV /api/rooms.
+// Duelo Online por Código / Enlace (Determinista Asíncrono).
 // Códigos nuevos usan prefijo CHP-; mantiene compatibilidad total con enlaces DC8- heredados.
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -137,26 +137,4 @@ export function parseRoomInput(rawInput) {
   }
   const cleanToken = txt.replace(/^sala=/i, '').trim();
   return { config: decodeRoomConfig(cleanToken), rivalResult: null };
-}
-
-export async function probeRealtimeApi() {
-  if (typeof location !== 'undefined' && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-    return { realtimeAvailable: false, mode: 'async-code' };
-  }
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 2500);
-    const res = await fetch('/api/rooms', { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) return { realtimeAvailable: false, mode: 'async-code' };
-    const ct = res.headers.get('content-type') || '';
-    if (!ct.includes('application/json')) return { realtimeAvailable: false, mode: 'async-code' };
-    const data = await res.json();
-    return {
-      realtimeAvailable: Boolean(data.realtimeAvailable),
-      mode: data.mode || 'async-code',
-    };
-  } catch {
-    return { realtimeAvailable: false, mode: 'async-code' };
-  }
 }

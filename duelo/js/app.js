@@ -10,8 +10,7 @@ import {
   generateRoomId,
   parseInviteFromSearch,
   parseRoomInput,
-  probeRealtimeApi,
-} from './online.js?v=10.0';
+} from './online.js?v=10.0.2';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -46,7 +45,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js?v=10.0';
+} from './storage.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1730,15 +1729,6 @@ function init() {
   wireEvents();
   syncMenuStage(true);
   updateStartSummary();
-  probeRealtimeApi().then((info) => {
-    const banner = $('onlineStatusBanner');
-    if (!banner) return;
-    if (info.realtimeAvailable) {
-      banner.innerHTML = '✅ <b>Salas en tiempo real activas:</b> crea salas en vivo o comparte el enlace.';
-    } else {
-      banner.innerHTML = '🔗 <b>Salas por código y enlace:</b> ambos juegan exactamente las mismas preguntas y luego comparan puntajes.';
-    }
-  });
   const invited = parseInviteFromSearch(location.search);
   if (invited) {
     onlineSession = invited;
