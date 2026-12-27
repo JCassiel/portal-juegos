@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="10.0.0" />
+    <meta name="app-version" content="10.1.0" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=10.0.1" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=10.1.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -160,7 +160,6 @@
           <div class="stage-callout" id="stageCallout">¡Bienvenidos a Chispazo!</div>
           <div class="score-popup-layer" id="scorePopupLayer" aria-hidden="true"></div>
           <span class="stage-arena-tag" id="stageArenaTag">Patio Chispazo</span>
-          <div class="stage-timer-track"><div class="stage-timer-fill" id="stageTimerFill"></div></div>
         </div>
 
         <!-- Fila 4: Marcador dual -->
@@ -192,6 +191,15 @@
             </div>
           </div>
         </div>
+
+        <!-- Temporizador siempre visible (fuera de stage-wrap para móviles compactos) -->
+        <div class="timer-strip" id="timerStrip" role="progressbar" aria-label="Tiempo restante" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="timer-track"><div class="stage-timer-fill" id="stageTimerFill"></div></div>
+          <span class="timer-readout" id="timerReadout" aria-hidden="true">15s</span>
+        </div>
+
+        <!-- Anuncios accesibles para lectores de pantalla -->
+        <div id="srStatus" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
         <!-- Fila 5: Tarjeta protagonista de pregunta -->
         <div class="hero-q-card" id="heroQCard">
@@ -253,7 +261,7 @@
         <!-- Fila 6: Mensaje + botón Siguiente + Comodines / Poderes tácticos -->
         <div class="action-dock">
           <div class="msg-row">
-            <div class="msg-bar" id="msgBar" aria-live="polite"></div>
+            <div class="msg-bar" id="msgBar" aria-live="polite" aria-atomic="true"></div>
             <button class="btn btn-sm btn-primary hidden" id="btnNextQuick" type="button">Siguiente →</button>
           </div>
           <div class="lifelines-row" id="lifelinesBar">
@@ -593,6 +601,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=10.0.2"></script>
+    <script type="module" src="/duelo/js/app.js?v=10.1.0"></script>
   </body>
 </html>

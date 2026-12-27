@@ -73,6 +73,9 @@ let pendingNextFn = null;
 let simonTimers = [];
 let toastTimer = null;
 let wakeLock = null;
+let lastFocusEl = null;
+let lastTimerSec = -1;
+let resizeFitTimer = null;
 
 let menuStage = null;
 let previewStage = null;
@@ -90,6 +93,53 @@ const RU_MODS = [
   { label: '+5s extra', mult: 1, bonusTime: 5, shield: false },
   { label: 'Difícil ×2.5', mult: 2.5, bonusTime: 0, shield: false },
 ];
+
+function announceSR(msg) {
+  const el = $('srStatus');
+  if (!el) return;
+  el.textContent = '';
+  requestAnimationFrame(() => { el.textContent = msg; });
+}
+
+function updateTimerUI(left, maxTime) {
+  const safeMax = Math.max(1, Number(maxTime) || 1);
+  const safeLeft = Math.max(0, Number(left) || 0);
+  const pct = Math.max(0, Math.min(100, (safeLeft / safeMax) * 100));
+  const warn = pct < 30;
+  const sec = Math.ceil(safeLeft);
+  const fill = $('stageTimerFill');
+  if (fill) {
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle('warn', warn);
+  }
+  const readout = $('timerReadout');
+  if (readout) {
+    readout.textContent = `${sec}s`;
+    readout.classList.toggle('warn', warn);
+  }
+  const strip = $('timerStrip');
+  if (strip) strip.setAttribute('aria-valuenow', String(Math.round(pct)));
+  if (match && !match.def.twoPlayer && !match.def.vsCpu && !match.def.lives && sec !== lastTimerSec) {
+    lastTimerSec = sec;
+    const hm = $('hudMeta1');
+    if (hm) hm.textContent = `⏱️ ${sec}s`;
+  }
+}
+
+function fitQuestionLayout() {
+  if (!document.body.classList.contains('in-game')) return;
+  const view = $('viewGame');
+  const card = $('heroQCard');
+  if (!view || !card || view.classList.contains('hidden')) return;
+  view.classList.remove('density-compact', 'density-tight', 'density-ultra');
+  const overflows = () => card.scrollHeight > card.clientHeight + 1 || document.documentElement.scrollHeight > window.innerHeight + 1;
+  if (!overflows()) return;
+  view.classList.add('density-compact');
+  if (!overflows()) return;
+  view.classList.add('density-tight');
+  if (!overflows()) return;
+  view.classList.add('density-ultra');
+}
 
 function showToast(msg) {
   const el = $('errorToast');
@@ -331,6 +381,7 @@ function openSheet(id) {
   });
   const target = $(id);
   if (!target) return;
+  lastFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   target.classList.remove('hidden');
   document.body.classList.add('sheet-open');
   const body = target.querySelector('.sheet-body');
@@ -339,6 +390,8 @@ function openSheet(id) {
   if (id === 'modesSheet') { renderModeGroups(); renderAllModes(); }
   if (id === 'onlineSheet') { renderOnlineHistory(); renderOnlineLobby(); }
   if (id === 'menuSheet') { renderSettingsCosmetics(); renderRecords(); }
+  const focusTarget = target.querySelector('button, input, select, [tabindex]:not([tabindex="-1"])');
+  if (focusTarget) requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
 }
 
 function closeSheet(id) {
@@ -346,7 +399,13 @@ function closeSheet(id) {
   if (target) target.classList.add('hidden');
   else ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet'].forEach((sid) => $(sid)?.classList.add('hidden'));
   const anyOpen = ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet'].some((sid) => $(sid) && !$(sid).classList.contains('hidden'));
-  if (!anyOpen) document.body.classList.remove('sheet-open');
+  if (!anyOpen) {
+    document.body.classList.remove('sheet-open');
+    if (lastFocusEl && document.contains(lastFocusEl)) {
+      lastFocusEl.focus({ preventScroll: true });
+    }
+    lastFocusEl = null;
+  }
 }
 
 // --- VISTAS PRINCIPALES ---
@@ -749,6 +808,15 @@ function startMode(modeId, opts = {}) {
   } else if (def.type === 'trivia' || def.type === 'ruleta' || def.type === 'auction' || def.type === 'buzzer' || def.type === 'cup') {
     const qFmt = def.school || def.mastery || def.ladder ? 'classic' : format;
     match.questions = buildQuestionsForFormat(qFmt, totalQ, cat, def.minDiff ? { minDiff: def.minDiff, maxDiff: 3, progressive: false } : bounds, rng, isOnline, def.daily);
+    if (!match.questions.length) {
+      match.questions = pickQuestions({ count: totalQ, cat: '', minDiff: 1, maxDiff: 3, progressive: true, rng: match.rng });
+    }
+    if (!match.questions.length) {
+      showToast('No se pudieron cargar preguntas. Intenta de nuevo.');
+      match = null;
+      showHomeView();
+      return;
+    }
     if (!isOnline && !def.daily) {
       recordRecentQuestions(state, match.questions.map((q) => q.id));
     }
@@ -1019,15 +1087,19 @@ function renderCurrentStep() {
     match.order.forEach((origIdx, idx) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'opt-btn';
-      b.innerHTML = `<span class="key">${idx + 1}</span><span></span>`;
-      b.lastChild.textContent = opts[origIdx];
+      b.innerHTML = `<span class="key">${idx + 1}</span><span class="opt-text"></span><span class="opt-state" aria-hidden="true"></span>`;
+      b.querySelector('.opt-text').textContent = opts[origIdx];
       b.onclick = () => answerTrivia(b, origIdx);
       box.appendChild(b);
     });
   }
 
+  lastTimerSec = -1;
   updateLifelineButtons(); updateHud();
-  $('stageTimerFill').classList.remove('warn'); $('stageTimerFill').style.width = '100%';
+  updateTimerUI(match.left, match.maxTime);
+  announceSR(`Pregunta ${match.i + 1}: ${q.q}`);
+  fitQuestionLayout();
+  requestAnimationFrame(fitQuestionLayout);
   tickTimer = setInterval(tick, 100);
 }
 
@@ -1035,14 +1107,11 @@ function tick() {
   if (!match || match.paused || match.locked) return;
   if (match.def.blitz) {
     match.blitzLeft = Math.max(0, match.blitzLeft - 0.1); match.left = match.blitzLeft;
-    $('stageTimerFill').style.width = `${(match.blitzLeft / 60) * 100}%`;
-    $('stageTimerFill').classList.toggle('warn', match.blitzLeft < 12);
+    updateTimerUI(match.blitzLeft, 60);
     updateHud(); if (match.blitzLeft <= 0) finishMatch(); return;
   }
   match.left = Math.max(0, match.left - 0.1);
-  const pct = (match.left / Math.max(1, match.maxTime)) * 100;
-  $('stageTimerFill').style.width = `${pct}%`;
-  $('stageTimerFill').classList.toggle('warn', pct < 30);
+  updateTimerUI(match.left, match.maxTime);
   if (match.left <= 4 && match.left > 0.2) {
     playStage?.setMood('thinking', match.def.twoPlayer && match.turn === 1 ? 'right' : 'left');
   }
@@ -1080,9 +1149,16 @@ function answerTrivia(btn, origIdx) {
 
   Array.from($('optsGrid').children).forEach((el, k) => {
     el.disabled = true;
-    if (match.order[k] === q.ans) el.classList.add('ok');
-    else if (el === btn) el.classList.add('bad');
-    else el.classList.add('dim');
+    const st = el.querySelector('.opt-state');
+    if (match.order[k] === q.ans) {
+      el.classList.add('ok');
+      if (st) st.textContent = '✓';
+    } else if (el === btn) {
+      el.classList.add('bad');
+      if (st) st.textContent = '✕';
+    } else {
+      el.classList.add('dim');
+    }
   });
 
   const actor = d.twoPlayer ? match.turn : 0; const ps = match.pStats[actor];
@@ -1173,6 +1249,7 @@ function answerTrivia(btn, origIdx) {
 
   match.stealAttempt = false; match.buzzLocked = false; match.currentBet = null; match.ruMod = null;
   match.activeTactic = { shield: false, double: false };
+  announceSR($('msgBar').textContent || (ok ? 'Respuesta correcta' : 'Respuesta incorrecta'));
   match.i += 1; if (d.twoPlayer && d.type !== 'buzzer') match.turn = 1 - match.turn;
   updateHud();
   updateLifelineButtons();
@@ -1674,8 +1751,26 @@ function wireEvents() {
     audio.play('click');
     shuffle(match.order.map((o, idx) => ({ o, idx })).filter((x) => x.o !== match.cur.ans)).slice(0, 2).forEach((w) => { const btn = $('optsGrid').children[w.idx]; if (btn) { btn.classList.add('dim'); btn.disabled = true; } });
   };
-  $('btnPlus').onclick = () => { if (!match) return; const u = match.usedByPlayer[currentOwner()]; if (u.p) return; u.p = true; match.left += 5; updateLifelineButtons(); audio.play('fever'); showScorePopup('⏳ +5s', 'ok'); };
-  $('btnSkip').onclick = () => { if (!match || match.locked) return; const u = match.usedByPlayer[currentOwner()]; if (u.s) return; u.s = true; match.locked = true; clearTimers(); updateLifelineButtons(); $('msgBar').textContent = `⏭️ Era: ${match.cur.opts[match.cur.ans]}`; match.i += 1; if (match.def.twoPlayer) match.turn = 1 - match.turn; scheduleNext(() => (match.def.handoff ? promptHandoff() : renderCurrentStep()), 900, false); };
+  $('btnPlus').onclick = () => {
+    if (!match) return;
+    const u = match.usedByPlayer[currentOwner()]; if (u.p) return;
+    u.p = true;
+    match.left += 5;
+    if (match.left > match.maxTime) match.maxTime = match.left;
+    updateTimerUI(match.left, match.maxTime);
+    updateLifelineButtons(); audio.play('fever'); showScorePopup('⏳ +5s', 'ok');
+  };
+  $('btnSkip').onclick = () => {
+    if (!match || match.locked) return;
+    const u = match.usedByPlayer[currentOwner()]; if (u.s) return;
+    u.s = true; match.locked = true; clearTimers(); updateLifelineButtons();
+    const ansLabel = match.cur?.opts?.[match.cur.ans] || '—';
+    $('msgBar').textContent = `⏭️ Era: ${ansLabel}`;
+    announceSR($('msgBar').textContent);
+    match.i += 1; if (match.def.twoPlayer) match.turn = 1 - match.turn;
+    updateHud();
+    scheduleNext(() => (match.def.handoff ? promptHandoff() : renderCurrentStep()), 900, false);
+  };
 
   // Poderes de Duelo Táctico 2P
   const markTactic = () => { state.stats.tacticsUsed = (state.stats.tacticsUsed || 0) + 1; saveState(state); };
@@ -1691,7 +1786,11 @@ function wireEvents() {
   });
   $('btnTacTime')?.addEventListener('click', () => {
     if (!match || match.locked) return; const tu = match.tacticsUsed[currentOwner()]; if (tu.time) return;
-    tu.time = true; match.left += 5; markTactic(); updateLifelineButtons();
+    tu.time = true;
+    match.left += 5;
+    if (match.left > match.maxTime) match.maxTime = match.left;
+    updateTimerUI(match.left, match.maxTime);
+    markTactic(); updateLifelineButtons();
     audio.play('fever'); showScorePopup('❄️ +5s', 'ok');
   });
 
@@ -1700,12 +1799,37 @@ function wireEvents() {
   $('btnExportJson').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportBackup(state)], { type: 'application/json' })); a.download = `chispazo-${todayISO()}.json`; a.click(); $('profileMsg').textContent = '✅ Respaldo descargado.'; };
   $('inpImportJson').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then((t) => { try { state = importBackup(t); applyFrame(); applyAudioUI(); populatePlayerPickers(); renderRecords(); syncHeroPlayerPill(); syncMenuStage(false); $('profileMsg').textContent = '✅ Respaldo cargado.'; } catch (err) { $('profileMsg').textContent = `❌ ${err.message}`; } }); };
 
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeFitTimer);
+    resizeFitTimer = setTimeout(fitQuestionLayout, 80);
+  });
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeSheet(); return; }
+    if (e.key === 'Escape') {
+      if (match && $('pauseModal') && !$('pauseModal').classList.contains('hidden')) {
+        match.paused = false;
+        $('pauseModal').classList.add('hidden');
+        return;
+      }
+      closeSheet();
+      return;
+    }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') { if (e.key === 'Enter' && e.target.id === 'inpApprox') submitApprox(false); return; }
     if (!$('viewGame').classList.contains('hidden') && match) {
-      if (!$('handoffOverlay').classList.contains('hidden')) { if (e.key === 'Enter' || e.key === ' ') $('btnHandoffReady').click(); return; }
-      if (pendingNextFn && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('btnNextQuick')?.click(); return; }
+      if (!$('handoffOverlay').classList.contains('hidden')) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.id !== 'btnHandoffReady') {
+          e.preventDefault();
+          $('btnHandoffReady').click();
+        }
+        return;
+      }
+      if (pendingNextFn && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.target.id !== 'btnNextQuick') {
+          e.preventDefault();
+          $('btnNextQuick')?.click();
+        }
+        return;
+      }
       if (e.key.toLowerCase() === 'p') return $('btnPauseGame').click();
       if (match.paused) return;
       if (match.def.type === 'buzzer' && !match.buzzLocked) { if (e.key.toLowerCase() === 'a') return buzz(0); if (e.key.toLowerCase() === 'l') return buzz(1); }
@@ -1729,10 +1853,18 @@ function init() {
   wireEvents();
   syncMenuStage(true);
   updateStartSummary();
+  const params = new URLSearchParams(location.search);
   const invited = parseInviteFromSearch(location.search);
   if (invited) {
     onlineSession = invited;
     openSheet('onlineSheet');
+  } else if (params.has('sala')) {
+    openSheet('onlineSheet');
+    const err = $('onlineJoinErr');
+    if (err) {
+      err.textContent = '❌ El enlace de sala no es válido o está incompleto.';
+      err.classList.remove('hidden');
+    }
   }
 }
 
