@@ -111,9 +111,9 @@ test('Sala en vivo: 2 a 8 jugadores, límite de 8, respuestas concurrentes y rev
   });
   assert.equal(badStart.status, 403);
 
-  // Anfitrión inicia
+  // Anfitrión inicia (saltando countdown en test de concurrencia)
   const started = await callRooms(env, 'POST', '/api/rooms', {
-    action: 'start', code, token: players[0].token,
+    action: 'start', code, token: players[0].token, skipCountdown: true,
   });
   assert.equal(started.status, 200);
   assert.equal(started.data.room.status, 'playing');
@@ -154,9 +154,9 @@ test('Sala en vivo: 2 a 8 jugadores, límite de 8, respuestas concurrentes y rev
   assert.equal(fin.data.room.players[0].name, 'Cassiel');
   assert.equal(fin.data.room.players[0].correct, 4);
 
-  // Revancha en la misma sala
+  // Revancha en la misma sala (con skipCountdown)
   const rematch = await callRooms(env, 'POST', '/api/rooms', {
-    action: 'rematch', code, token: players[0].token,
+    action: 'rematch', code, token: players[0].token, skipCountdown: true,
   });
   assert.equal(rematch.status, 200);
   assert.equal(rematch.data.room.status, 'playing');
@@ -177,7 +177,7 @@ test('Sala en vivo: comodines, salida con transferencia de anfitrión y reconexi
     action: 'join', code: p1.code, name: 'Luis', chibi: 'leo',
   })).data;
 
-  await callRooms(env, 'POST', '/api/rooms', { action: 'start', code: p1.code, token: p1.token });
+  await callRooms(env, 'POST', '/api/rooms', { action: 'start', code: p1.code, token: p1.token, skipCountdown: true });
 
   // Ana usa 50/50 y +5s
   const fRes = await callRooms(env, 'POST', '/api/rooms', { action: 'lifeline', code: p1.code, token: p2.token, type: 'f' });
@@ -213,4 +213,72 @@ test('Sala en vivo: comodines, salida con transferencia de anfitrión y reconexi
   // Ningún jugador ve tokens de otros
   assert.ok(reconn.data.room.players.every((pl) => pl.token === undefined));
 });
+
+// --- Pruebas v11.2.0: countdown 3-2-1, rondas especiales, dificultad adaptativa y personalidad ---
+import { createHostVoice, getRivalryBanter, HOST_LINES } from './js/personality.js';
+
+test('Sala en vivo v11.2: countdown 3-2-1, rondas especiales, pickCategory y dificultad adaptativa', async () => {
+  const env = { DUELO_ROOMS: makeMockKv() };
+  const h = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'create', name: 'Cassiel', chibi: 'michi', rounds: 6, timeSec: 15, diff: 'progresiva',
+  })).data;
+  const g = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'join', code: h.code, name: 'Ana', chibi: 'lomito',
+  })).data;
+
+  // Start sin skipCountdown -> entra en countdown 3-2-1
+  const started = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'start', code: h.code, token: h.token,
+  })).data;
+  assert.equal(started.room.status, 'countdown');
+  assert.ok(started.room.countdownUntil > started.serverNow);
+
+  // Rondas 0 y 1: ambos aciertan para subir dificultad adaptativa
+  const p2Start = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'start', code: h.code, token: h.token, skipCountdown: true,
+  })).data;
+  assert.ok(p2Start.room);
+
+  // Forzar playing en segunda sala para probar last_picks + adaptativa
+  const h2 = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'create', name: 'Cassiel', chibi: 'taco', rounds: 6, timeSec: 15, diff: 'progresiva',
+  })).data;
+  const g2 = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'join', code: h2.code, name: 'Luis', chibi: 'elote',
+  })).data;
+  await callRooms(env, 'POST', '/api/rooms', { action: 'start', code: h2.code, token: h2.token, skipCountdown: true });
+
+  // Ronda 0: ambos aciertan -> dificultad de ronda 1 debe subir a 2
+  await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h2.code, token: h2.token, qIndex: 0, choice: 0, correct: true, timeMs: 1000 });
+  const r0 = (await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h2.code, token: g2.token, qIndex: 0, choice: 0, correct: true, timeMs: 1200 })).data;
+  assert.equal(r0.room.status, 'reveal');
+  assert.equal(r0.room.qDiffByQ[1], 2);
+
+  // Avanzar a ronda 1, responder -> debe preparar last_picks para ronda 2 (Math.floor(6*0.4)=2)
+  await callRooms(env, 'POST', '/api/rooms', { action: 'advance', code: h2.code, token: h2.token });
+  await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h2.code, token: h2.token, qIndex: 1, choice: 0, correct: true, timeMs: 1000 });
+  const r1 = (await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h2.code, token: g2.token, qIndex: 1, choice: 1, correct: false, timeMs: 1200 })).data;
+  assert.equal(r1.room.nextSpecialRound, 'last_picks');
+  assert.equal(r1.room.pickerCats.length, 3);
+  assert.equal(r1.room.lastPlacePickerId, g2.playerId);
+
+  const chosenCat = r1.room.pickerCats[1];
+  const pickRes = (await callRooms(env, 'POST', '/api/rooms', { action: 'pickCategory', code: h2.code, token: g2.token, cat: chosenCat })).data;
+  assert.equal(pickRes.ok, true);
+  assert.equal(pickRes.room.specialCatByQ[2], chosenCat);
+});
+
+test('Don Chispa no repite frases en la misma partida y detecta rivalidades', () => {
+  const hv = createHostVoice();
+  const seen = new Set();
+  for (let i = 0; i < HOST_LINES.correct.length; i++) {
+    const line = hv.say('correct');
+    assert.ok(!seen.has(line), `Frase repetida: ${line}`);
+    seen.add(line);
+  }
+  assert.equal(seen.size, HOST_LINES.correct.length);
+  const banter = getRivalryBanter('michi', 'Ana', 'lomito', 'Luis');
+  assert.ok(banter.includes('Michi vs Lomito'));
+});
+
 

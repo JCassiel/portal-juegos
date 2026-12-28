@@ -213,6 +213,17 @@ class AudioEngine {
       case 'buzz': this._tone(780, 0.14, 'square', 0.12, 0, 520); break;
       case 'taunt': this._tone(440, 0.08, 'triangle', 0.1, 0, 680); break;
       case 'turnSwitch': this._tone(420, 0.09, 'triangle', 0.1, 0, 580); break;
+      case 'countdown': this._tone(440, 0.11, 'sine', 0.14, 0, 480); break;
+      case 'go':
+        this._tone(523.25, 0.12, 'triangle', 0.16, 0);
+        this._tone(659.25, 0.12, 'triangle', 0.16, 0.05);
+        this._tone(783.99, 0.24, 'triangle', 0.18, 0.1);
+        break;
+      case 'special':
+        this._tone(587.33, 0.1, 'triangle', 0.15, 0);
+        this._tone(783.99, 0.1, 'triangle', 0.15, 0.07);
+        this._tone(1046.5, 0.22, 'triangle', 0.16, 0.14);
+        break;
       case 'correct':
         this._tone(523.25, 0.11, 'triangle', 0.14, 0);
         this._tone(659.25, 0.11, 'triangle', 0.14, 0.065);
@@ -285,6 +296,30 @@ class AudioEngine {
       }
     } catch {
       // Sin soporte de vibración
+    }
+  }
+
+  playCharVoice(chibiId = 'nova', kind = 'correct') {
+    if (this.muted || this.sfxVol <= 0.01 || !this.ctx) return;
+    const profiles = {
+      michi: { base: 680, wave: 'sine', shift: 180 },
+      lomito: { base: 340, wave: 'triangle', shift: 140 },
+      colibri: { base: 860, wave: 'sine', shift: 240 },
+      capibara: { base: 250, wave: 'sine', shift: 60 },
+      luchador: { base: 220, wave: 'sawtooth', shift: 110 },
+      rex: { base: 195, wave: 'square', shift: 90 },
+      ajolote: { base: 560, wave: 'triangle', shift: 130 },
+      taco: { base: 490, wave: 'triangle', shift: 140 },
+      elote: { base: 460, wave: 'triangle', shift: 120 },
+      concha: { base: 520, wave: 'sine', shift: 110 },
+      calaverita: { base: 600, wave: 'triangle', shift: 160 },
+      luna: { base: 580, wave: 'sine', shift: 150 },
+    };
+    const p = profiles[chibiId] || { base: 480, wave: 'triangle', shift: 130 };
+    if (kind === 'correct') {
+      this._tone(p.base, 0.08, p.wave, 0.09, 0.04, p.base + p.shift);
+    } else {
+      this._tone(p.base * 0.9, 0.11, p.wave, 0.075, 0.03, Math.max(90, p.base * 0.55));
     }
   }
 }

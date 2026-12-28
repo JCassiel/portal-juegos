@@ -190,6 +190,8 @@ const ACH_BASE = [
   ['cos_10', 'Estilo Propio', 'Desbloquea 10 cosméticos extra', (s) => countExtraCosmetics(s) >= 10],
   ['bank_master', 'Asegurador', 'Asegura una bolsa en Escalera de Riesgo', (s) => (s.stats.bankCount || 0) >= 1],
   ['tactician', 'Mente Táctica', 'Usa un poder en Duelo Táctico 2P', (s) => (s.stats.tacticsUsed || 0) >= 1],
+  ['online_podium', 'Podio en Vivo', 'Gana una partida en Sala con amigos', (s) => (s.stats.onlineWins || 0) >= 1],
+  ['special_round', 'Chispa Especial', 'Juega una ronda especial con amigos', (s) => (s.stats.specialRounds || 0) >= 1],
 ];
 
 export const ACHIEVEMENTS = ACH_BASE.map(([id, name, desc, check]) => ({ id, name, desc, check }));

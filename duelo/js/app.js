@@ -1,10 +1,10 @@
-// Chispazo v11.1 — Lógica principal con 30 modos, 9 categorías (+1,700 reactivos),
-// 16 personajes con personalidad y globos de diálogo, Escalera de Riesgo,
-// Duelo Táctico 2P, Maestría Temática, 73 logros, efectos de celebración y salas en vivo de 2 a 8.
+// Chispazo v11.2 — Lógica principal con 30 modos, 9 categorías (+1,700 reactivos),
+// Don Chispa, escenarios vivos, podio animado, tarjeta compartible, rondas especiales
+// y salas en vivo de 2 a 8 jugadores.
 
 import { audio } from './audio.js?v=10.0';
-import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.1.0';
-import { FORMATS, MODE_GROUPS, MODE_MAP, MODES } from './modes.js?v=11.1.0';
+import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.2.0';
+import { FORMATS, MODE_GROUPS, MODE_MAP, MODES } from './modes.js?v=11.2.0';
 import {
   apiGetRoom,
   apiProbeRooms,
@@ -19,7 +19,13 @@ import {
   parseLiveRoomFromSearch,
   parseRoomInput,
   saveLiveSession,
-} from './online.js?v=11.1.0';
+} from './online.js?v=11.2.0';
+import {
+  createHostVoice,
+  getRivalryBanter,
+  renderResultCardCanvas,
+  SPECIAL_ROUNDS,
+} from './personality.js?v=11.2.0';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -34,7 +40,7 @@ import {
   V6_EMOJIS,
   V6_MELODY,
   V6_VF,
-} from './questions.js?v=11.1.0';
+} from './questions.js?v=11.2.0';
 import {
   ACCESSORIES,
   ACHIEVEMENTS,
@@ -54,7 +60,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js?v=11.1.0';
+} from './storage.js?v=11.2.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -84,7 +90,12 @@ let liveModeAvailable = null;
 let liveRenderedKey = '';
 let liveResultRecordedMatch = 0;
 let liveRevealTimer = null;
+let liveCountdownTimer = null;
 let liveAnswerPending = false;
+let liveLastUpdatedAt = 0;
+let liveUnchangedPolls = 0;
+let lastResultCardData = null;
+const hostVoice = createHostVoice();
 let lastLocalStarter = 1;
 let tickTimer = null;
 let nextTimeout = null;
@@ -225,6 +236,8 @@ function arenaById(id) { return ARENAS.find((a) => a.id === id) || ARENAS[0]; }
 function chibiById(id) { return CHIBIS.find((c) => c.id === id) || CHIBIS[0]; }
 function bossById(id) { return BOSSES.find((b) => b.id === id) || BOSSES[0]; }
 function catArena(catName) {
+  if (catName === 'México') return 'mercado';
+  if (catName === 'Gastronomía y Cultura Pop') return 'sobremesa';
   const c = CATEGORIES.find((x) => x.id === catName);
   return c ? c.arena : state.equipped.arena;
 }
@@ -1507,6 +1520,19 @@ function finishMatch() {
     sub = `Mejor puntuación · XP para ${match.names[0]}`;
     cw.classList.remove('hidden');
     cw.innerHTML = ranking.map(i => renderLocalCol(i, match.scores[i] === best)).join('');
+    const tablePlayers = ranking.map((i) => ({
+      name: match.names[i],
+      chibi: match.chibis[i],
+      score: match.scores[i],
+      correct: match.pStats[i].correct,
+      maxStreak: match.pStats[i].maxStreak,
+      avgTimeMs: match.pStats[i].answers ? Math.round(match.pStats[i].totalTimeMs / match.pStats[i].answers) : 0,
+    }));
+    renderPodiumAndHighlights({
+      ranking: tablePlayers,
+      highlights: buildHighlightsFromPlayers(tablePlayers),
+      title, subtitle: sub, hostLine: hostVoice.say('podium'),
+    });
   } else if (d.twoPlayer) {
     won = match.scores[0] >= match.scores[1];
     title = match.scores[0] === match.scores[1] ? '🤝 ¡Empate en la mesa!' : `🏆 ¡Gana ${match.scores[0] > match.scores[1] ? match.names[0] : match.names[1]}!`;
@@ -1701,16 +1727,32 @@ function showOnlineJoinErr(msg) {
 }
 
 function stopLivePolling() {
-  if (livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
+  if (livePollTimer) { clearTimeout(livePollTimer); clearInterval(livePollTimer); livePollTimer = null; }
   if (liveRevealTimer) { clearInterval(liveRevealTimer); liveRevealTimer = null; }
+  if (liveCountdownTimer) { clearInterval(liveCountdownTimer); liveCountdownTimer = null; }
   livePollBusy = false;
 }
 
-function startLivePolling(intervalMs = 1500) {
-  if (livePollTimer) clearInterval(livePollTimer);
-  livePollTimer = setInterval(() => {
-    if (liveRoom && liveToken) pollLiveRoomNow();
-  }, intervalMs);
+function getSmartPollDelay(status) {
+  if (status === 'countdown' || status === 'playing' || status === 'reveal') return 900;
+  // Backoff progresivo en lobby/final cuando no hay cambios para cuidar KV gratuito
+  if (liveUnchangedPolls >= 8) return 5000;
+  if (liveUnchangedPolls >= 4) return 3500;
+  return status === 'finished' ? 2500 : 2000;
+}
+
+function scheduleNextLivePoll(status) {
+  if (livePollTimer) { clearTimeout(livePollTimer); livePollTimer = null; }
+  if (!liveRoom || !liveToken) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  const delay = getSmartPollDelay(status || liveRoom.status);
+  livePollTimer = setTimeout(() => {
+    if (liveRoom && liveToken && !document.hidden) pollLiveRoomNow();
+  }, delay);
+}
+
+function startLivePolling() {
+  scheduleNextLivePoll(liveRoom?.status || 'lobby');
 }
 
 async function probeLiveRoomsLazy() {
@@ -1735,8 +1777,7 @@ function applyServerClock(serverNow) {
 }
 
 function updateLivePollCadence(status) {
-  const targetMs = status === 'playing' || status === 'reveal' ? 900 : status === 'finished' ? 1800 : 1500;
-  startLivePolling(targetMs);
+  scheduleNextLivePoll(status);
 }
 
 async function pollLiveRoomNow() {
@@ -1753,12 +1794,30 @@ async function pollLiveRoomNow() {
       return;
     }
     if (res.serverNow) applyServerClock(res.serverNow);
-    if (res.room) handleLiveRoomUpdate(res.room);
+    if (res.room) {
+      const upd = Number(res.room.updatedAt || 0);
+      if (upd && upd === liveLastUpdatedAt) liveUnchangedPolls += 1;
+      else { liveLastUpdatedAt = upd; liveUnchangedPolls = 0; }
+      handleLiveRoomUpdate(res.room);
+    }
   } catch {
-    // fallo transitorio de red; reintenta en siguiente tick
+    // fallo transitorio de red; reintenta con backoff
+    liveUnchangedPolls = Math.min(10, liveUnchangedPolls + 1);
   } finally {
     livePollBusy = false;
+    if (liveRoom && liveToken) scheduleNextLivePoll(liveRoom.status);
   }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (livePollTimer) { clearTimeout(livePollTimer); livePollTimer = null; }
+    } else if (liveRoom && liveToken) {
+      liveUnchangedPolls = 0;
+      pollLiveRoomNow();
+    }
+  });
 }
 
 function leaveLiveRoomLocal(sendLeave = true) {
@@ -1774,8 +1833,12 @@ function leaveLiveRoomLocal(sendLeave = true) {
   if (match && match.isLiveOnline) match = null;
   clearLiveSession();
   $('onlineRevealOverlay')?.classList.add('hidden');
+  $('countdownOverlay')?.classList.add('hidden');
   $('viewGame')?.classList.remove('online-live-game');
   $('resOnlineWait')?.classList.add('hidden');
+  $('resPodium')?.classList.add('hidden');
+  $('resHighlights')?.classList.add('hidden');
+  $('resHostLine')?.classList.add('hidden');
   if ($('btnReplay')) $('btnReplay').classList.remove('hidden');
   if ($('onlineEntryGrid')) $('onlineEntryGrid').classList.remove('hidden');
   try {
@@ -1789,17 +1852,63 @@ function leaveLiveRoomLocal(sendLeave = true) {
   }
 }
 
+function renderLiveCountdown(room) {
+  const ov = $('countdownOverlay');
+  const numEl = $('countdownNum');
+  const labelEl = $('countdownLabel');
+  const lineEl = $('countdownHostLine');
+  if (!ov || !numEl) return;
+  if (labelEl) labelEl.textContent = `Sala ${room.code} · ${room.activeCount || room.players.length} jugadores`;
+  if (lineEl && !lineEl.dataset.matchKey) {
+    lineEl.textContent = `«${hostVoice.say('intro')}»`;
+    lineEl.dataset.matchKey = `${room.code}:${room.matchNum}`;
+  }
+  let lastShown = -1;
+  const paint = () => {
+    if (!liveRoom || liveRoom.status !== 'countdown') {
+      ov.classList.add('hidden');
+      if (liveCountdownTimer) { clearInterval(liveCountdownTimer); liveCountdownTimer = null; }
+      return;
+    }
+    const remMs = (liveRoom.countdownUntil || 0) - (Date.now() + liveClockOffset);
+    const val = remMs <= 0 ? 0 : Math.min(3, Math.ceil(remMs / 1000));
+    if (val !== lastShown) {
+      lastShown = val;
+      numEl.textContent = val > 0 ? String(val) : '¡YA!';
+      numEl.style.animation = 'none';
+      void numEl.offsetWidth;
+      numEl.style.animation = '';
+      audio.play(val > 0 ? 'countdown' : 'go');
+    }
+    if (remMs <= 0) {
+      ov.classList.add('hidden');
+      if (liveCountdownTimer) { clearInterval(liveCountdownTimer); liveCountdownTimer = null; }
+      pollLiveRoomNow();
+    }
+  };
+  ov.classList.remove('hidden');
+  paint();
+  if (liveCountdownTimer) clearInterval(liveCountdownTimer);
+  liveCountdownTimer = setInterval(paint, 120);
+}
+
 function handleLiveRoomUpdate(room) {
   const prevStatus = liveRoom?.status;
   const prevMatchNum = liveRoom?.matchNum || 1;
   liveRoom = room;
   liveModeAvailable = true;
 
+  if (prevMatchNum !== room.matchNum) {
+    hostVoice.reset();
+    if ($('countdownHostLine')) delete $('countdownHostLine').dataset.matchKey;
+  }
+
   if (prevStatus !== room.status || prevMatchNum !== room.matchNum) {
     updateLivePollCadence(room.status);
   }
 
   if (room.status === 'lobby') {
+    $('countdownOverlay')?.classList.add('hidden');
     if (!$('onlineSheet').classList.contains('hidden')) {
       renderOnlineLobby();
     } else if (!match || match.isLiveOnline) {
@@ -1809,7 +1918,16 @@ function handleLiveRoomUpdate(room) {
     return;
   }
 
+  if (room.status === 'countdown') {
+    closeSheet();
+    $('onlineRevealOverlay')?.classList.add('hidden');
+    renderLiveCountdown(room);
+    return;
+  }
+
   if (room.status === 'playing' || room.status === 'reveal') {
+    $('countdownOverlay')?.classList.add('hidden');
+    if (liveCountdownTimer) { clearInterval(liveCountdownTimer); liveCountdownTimer = null; }
     const needNewMatch =
       !match ||
       !match.isLiveOnline ||
@@ -1831,6 +1949,7 @@ function handleLiveRoomUpdate(room) {
   }
 
   if (room.status === 'finished') {
+    $('countdownOverlay')?.classList.add('hidden');
     $('onlineRevealOverlay')?.classList.add('hidden');
     if (liveRevealTimer) { clearInterval(liveRevealTimer); liveRevealTimer = null; }
     renderLiveFinished(room);
@@ -1908,11 +2027,29 @@ function enterLiveOnlineMatch(room) {
   }
 }
 
+function pickLiveQuestionForRound(room, qIdx) {
+  const customCat = room.specialCatByQ?.[qIdx];
+  const adaptDiff = room.qDiffByQ?.[qIdx];
+  if (customCat || adaptDiff) {
+    const roundRng = createSeededRng(((room.config.seed >>> 0) ^ ((qIdx + 7) * 2654435761)) >>> 0);
+    const diffNum = adaptDiff ? Math.max(1, Math.min(3, Number(adaptDiff))) : null;
+    const pool = pickQuestions({
+      count: 1,
+      cat: customCat || room.config.cat || '',
+      minDiff: diffNum || diffBounds(room.config.diff || 'progresiva').minDiff,
+      maxDiff: diffNum || diffBounds(room.config.diff || 'progresiva').maxDiff,
+      progressive: false,
+      rng: roundRng,
+    });
+    if (pool && pool[0]) return pool[0];
+  }
+  return match.questions[Math.min(qIdx, Math.max(0, match.questions.length - 1))];
+}
+
 function renderLiveQuestionIfNeeded(room) {
   if (!match || !match.isLiveOnline) return;
   const key = `${room.matchNum}:${room.qIndex}`;
   if (liveRenderedKey === key) {
-    // Restaurar estado si ya respondió o usó comodín
     if (room.me?.lifelines) {
       match.usedByPlayer[0] = {
         f: Boolean(room.me.lifelines.f),
@@ -1931,12 +2068,19 @@ function renderLiveQuestionIfNeeded(room) {
   liveRenderedKey = key;
   liveAnswerPending = false;
   const qIdx = Math.min(room.qIndex || 0, Math.max(0, match.questions.length - 1));
-  const q = match.questions[qIdx];
+  const q = pickLiveQuestionForRound(room, qIdx);
   if (!q) return;
+  match.questions[qIdx] = q;
   match.i = qIdx;
   match.cur = q;
   match.locked = false;
   match.qStartAt = performance.now();
+  const sp = room.specialRound ? SPECIAL_ROUNDS[room.specialRound] : null;
+  if (sp) {
+    audio.play('special');
+    state.stats.specialRounds = (state.stats.specialRounds || 0) + 1;
+    saveState(state);
+  }
   if (room.me?.lifelines) {
     match.usedByPlayer[0] = {
       f: Boolean(room.me.lifelines.f),
@@ -1957,12 +2101,12 @@ function renderLiveQuestionIfNeeded(room) {
   }
 
   hideSubPanels();
-  $('qCat').textContent = q.cat;
+  $('qCat').textContent = sp ? `${sp.icon} ${sp.label} · ${q.cat}` : q.cat;
   $('qBadge').textContent = q.diff === 3 ? 'Difícil' : q.diff === 2 ? 'Media' : 'Fácil';
   $('qBadge').className = `badge badge-diff d${q.diff || 1}`;
   $('qText').textContent = q.q;
-  $('msgBar').textContent = '';
-  $('stageCallout').textContent = `${room.activeCount || room.players.length} en sala`;
+  $('msgBar').textContent = sp ? `${sp.icon} ${sp.shortDesc}` : '';
+  $('stageCallout').textContent = sp ? `${sp.icon} ${sp.label}` : `${room.activeCount || room.players.length} en sala`;
   audio.speakText(q.q, state.ttsEnabled);
 
   if (q.isApprox) {
@@ -2058,16 +2202,23 @@ async function submitLiveAnswer(btn, origIdx, skipped = false) {
     audio.play('click');
     $('msgBar').textContent = `⏭️ Saltada · Era: ${q.opts?.[q.ans] || '—'}`;
   } else if (ok) {
+    if (q.cat && match.pStats?.[0]?.catHits) {
+      match.pStats[0].catHits[q.cat] = (match.pStats[0].catHits[q.cat] || 0) + 1;
+    }
     audio.play('correct');
+    audio.playCharVoice(match.chibis?.[0] || 'nova', 'correct');
     audio.haptic(12, state.hapticsEnabled);
     playStage?.trigger('correct', 'left');
-    $('msgBar').textContent = '✅ ¡Correcto! Guardando respuesta...';
+    const fast = elapsedMs <= 4500;
+    const line = hostVoice.say(fast ? 'fast' : 'correct');
+    $('msgBar').textContent = `✅ ${line}`;
   } else {
     audio.play('wrong');
+    audio.playCharVoice(match.chibis?.[0] || 'nova', 'wrong');
     audio.haptic([30, 20, 30], state.hapticsEnabled);
     screenShake();
     playStage?.trigger('wrong', 'left');
-    $('msgBar').textContent = `❌ Era: ${q.opts?.[q.ans] || '—'}. Guardando...`;
+    $('msgBar').textContent = `❌ Era: ${q.opts?.[q.ans] || '—'}. ${hostVoice.say('wrong')}`;
   }
   updateLifelineButtons();
 
@@ -2100,6 +2251,74 @@ async function submitLiveAnswer(btn, origIdx, skipped = false) {
   }
 }
 
+function renderPodiumAndHighlights({ ranking, highlights, title, subtitle, hostLine }) {
+  const podiumEl = $('resPodium');
+  if (podiumEl) {
+    if (ranking.length >= 2) {
+      const slots = [
+        ranking[1] ? { ...ranking[1], rank: 2, medal: '🥈' } : null,
+        ranking[0] ? { ...ranking[0], rank: 1, medal: '👑' } : null,
+        ranking[2] ? { ...ranking[2], rank: 3, medal: '🥉' } : null,
+      ].filter(Boolean);
+      podiumEl.classList.remove('hidden');
+      podiumEl.innerHTML = slots.map((p) => `
+        <div class="podium-col rank-${p.rank}">
+          <span aria-hidden="true">${p.medal}</span>
+          <div class="podium-avatar">${renderCharacterSVG(p.chibi || 'nova')}</div>
+          <span class="podium-name">${escHtml(p.name)}</span>
+          <div class="podium-block">${p.score}<small>pts</small></div>
+        </div>`).join('');
+    } else {
+      podiumEl.classList.add('hidden');
+      podiumEl.innerHTML = '';
+    }
+  }
+  const hlEl = $('resHighlights');
+  if (hlEl) {
+    if (highlights && highlights.length) {
+      hlEl.classList.remove('hidden');
+      hlEl.innerHTML = highlights.slice(0, 4).map((h) => `
+        <div class="highlight-chip">
+          <small>${h.icon} ${escHtml(h.label)}</small>
+          <b>${escHtml(h.value)}</b>
+        </div>`).join('');
+    } else {
+      hlEl.classList.add('hidden');
+      hlEl.innerHTML = '';
+    }
+  }
+  const hlLine = $('resHostLine');
+  if (hlLine) {
+    hlLine.textContent = hostLine ? `«${hostLine}»` : '';
+    hlLine.classList.toggle('hidden', !hostLine);
+  }
+  lastResultCardData = { title, subtitle, hostLine, ranking, highlights: highlights || [] };
+}
+
+function buildHighlightsFromPlayers(players) {
+  const out = [];
+  if (!players.length) return out;
+  const bestStreak = [...players].sort((a, b) => (b.maxStreak || 0) - (a.maxStreak || 0))[0];
+  if (bestStreak && bestStreak.maxStreak > 0) {
+    out.push({ icon: '🔥', label: 'Mejor racha', value: `${bestStreak.name} (${bestStreak.maxStreak})` });
+  }
+  const fastestPool = players.filter((p) => (p.bestTimeMs || p.avgTimeMs) > 0);
+  if (fastestPool.length) {
+    const fastest = fastestPool.sort((a, b) => (a.bestTimeMs || a.avgTimeMs) - (b.bestTimeMs || b.avgTimeMs))[0];
+    const ms = fastest.bestTimeMs || fastest.avgTimeMs;
+    out.push({ icon: '⚡', label: 'Más rápido', value: `${fastest.name} (${(ms / 1000).toFixed(1)}s)` });
+  }
+  const bestAcc = [...players].sort((a, b) => (b.correct || 0) - (a.correct || 0))[0];
+  if (bestAcc && bestAcc.correct > 0) {
+    out.push({ icon: '🎯', label: 'Más aciertos', value: `${bestAcc.name} (${bestAcc.correct})` });
+  }
+  const comeback = [...players].sort((a, b) => (b.comebackGain || 0) - (a.comebackGain || 0))[0];
+  if (comeback && comeback.comebackGain > 0) {
+    out.push({ icon: '🚀', label: 'Gran remontada', value: `${comeback.name} (+${comeback.comebackGain})` });
+  }
+  return out;
+}
+
 function renderLiveReveal(room) {
   if (!match || !match.isLiveOnline) return;
   const ov = $('onlineRevealOverlay');
@@ -2111,6 +2330,56 @@ function renderLiveReveal(room) {
   const isLast = qIdx + 1 >= room.config.rounds;
   $('onlineRevealTitle').textContent = `Ronda ${qIdx + 1}/${room.config.rounds} · Marcador`;
   $('onlineRevealAnswer').textContent = `Respuesta correcta: ${ansLabel}`;
+
+  const hLine = $('onlineRevealHostLine');
+  if (hLine) {
+    const lineKey = `${room.matchNum}:${qIdx}`;
+    if (hLine.dataset.key !== lineKey) {
+      hLine.dataset.key = lineKey;
+      const anyComeback = room.players.some((p) => (p.comebackGain || 0) > 0);
+      const nextSp = room.nextSpecialRound ? SPECIAL_ROUNDS[room.nextSpecialRound] : null;
+      const kind = nextSp ? `special_${nextSp.id}` : anyComeback ? 'comeback' : 'correct';
+      hLine.textContent = `«${hostVoice.say(kind)}»`;
+    }
+    hLine.classList.remove('hidden');
+  }
+
+  const spBox = $('onlineRevealSpecial');
+  if (spBox) {
+    const nextSp = room.nextSpecialRound ? SPECIAL_ROUNDS[room.nextSpecialRound] : null;
+    if (nextSp) {
+      const chosenCat = room.specialCatByQ?.[qIdx + 1];
+      spBox.textContent = `${nextSp.icon} Siguiente: ${nextSp.label}${chosenCat ? ` (${chosenCat})` : ` — ${nextSp.shortDesc}`}`;
+      spBox.classList.remove('hidden');
+    } else {
+      spBox.classList.add('hidden');
+    }
+  }
+
+  const pickBox = $('lastPickBox');
+  const pickChips = $('lastPickChips');
+  if (pickBox && pickChips) {
+    const isPickRound = room.nextSpecialRound === 'last_picks' && !room.specialCatByQ?.[qIdx + 1];
+    const canPick = isPickRound && (!room.lastPlacePickerId || room.lastPlacePickerId === room.meId || room.isHost);
+    if (canPick && Array.isArray(room.pickerCats) && room.pickerCats.length) {
+      pickBox.classList.remove('hidden');
+      pickChips.innerHTML = '';
+      room.pickerCats.forEach((catName) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip';
+        btn.textContent = catName;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const res = await apiRoomAction({ action: 'pickCategory', code: room.code, token: liveToken, cat: catName });
+          if (res.ok && res.room) handleLiveRoomUpdate(res.room);
+        };
+        pickChips.appendChild(btn);
+      });
+    } else {
+      pickBox.classList.add('hidden');
+    }
+  }
 
   const list = $('onlineRevealList');
   if (list) {
@@ -2126,7 +2395,7 @@ function renderLiveReveal(room) {
         <span class="lobby-avatar">${renderCharacterSVG(p.chibi || 'nova')}</span>
         <div class="reveal-info">
           <strong>${escHtml(p.name)}${p.isSelf ? ' (tú)' : ''}${p.left ? ' · salió' : ''}</strong>
-          <small>✅ ${p.correct} · 🔥 ${p.streak}</small>
+          <small>✅ ${p.correct} · 🔥 ${p.streak}${la?.specialBonus ? ` · +${la.specialBonus} bono` : ''}</small>
         </div>
         <div class="reveal-score"><b>${p.score}</b>${deltaHtml}</div>
       </div>`;
@@ -2180,10 +2449,12 @@ function renderLiveFinished(room) {
   let rw = { xpGain: 0, starsGain: 0, leveledUp: false, newTrophies: [], newAch: [] };
   if (liveResultRecordedMatch !== room.matchNum && me) {
     liveResultRecordedMatch = room.matchNum;
+    if (won) state.stats.onlineWins = (state.stats.onlineWins || 0) + 1;
     rw = recordMatchResult(state, {
       mode: 'online', score: me.score || 0, correct: me.correct || 0, wrong: me.wrong || 0,
       maxStreak: me.maxStreak || 0, won, bossDefeated: false,
-      perfectRound: (me.correct || 0) >= 6 && (me.wrong || 0) === 0, bonusReward: 0, catHits: {},
+      perfectRound: (me.correct || 0) >= 6 && (me.wrong || 0) === 0, bonusReward: 0,
+      catHits: match?.pStats?.[0]?.catHits || {},
     });
     const rivalBest = players.find((p) => !p.isSelf);
     recordOnlineHistory(state, {
@@ -2193,16 +2464,20 @@ function renderLiveFinished(room) {
     });
     audio.setTheme('victory');
     audio.play(rw.leveledUp ? 'levelUp' : won ? 'victory' : 'defeat');
-    if (won) launchConfetti();
+    launchConfetti();
   }
 
   const meTot = (me?.correct || 0) + (me?.wrong || 0);
   const meAcc = meTot ? Math.round(((me.correct || 0) / meTot) * 100) : 0;
+  const hostLine = hostVoice.say('podium');
   $('resTitle').textContent = title;
   $('resSub').textContent = sub;
   $('resScore').textContent = String(me?.score || 0);
   $('resAcc').textContent = `${meAcc}%`;
   $('resReward').textContent = rw.xpGain ? `+${rw.xpGain} XP · +${rw.starsGain}⭐` : '¡Partida lista!';
+
+  const highlights = buildHighlightsFromPlayers(players);
+  renderPodiumAndHighlights({ ranking: players, highlights, title, subtitle: sub, hostLine });
 
   const replayBtn = $('btnReplay');
   const waitHint = $('resOnlineWait');
@@ -2232,6 +2507,8 @@ function renderOnlineLobby() {
   const waitHint = $('lobbyWaitHint');
   const startBtn = $('btnStartOnline');
   const codeBtn = $('btnCopyRoomCode');
+  const waBtn = $('btnShareWhatsApp');
+  const rivalBanner = $('lobbyRivalryBanner');
   const rv = $('lobbyRivalBox');
 
   if (liveRoom) {
@@ -2243,7 +2520,20 @@ function renderOnlineLobby() {
     const fmt = FORMATS.find((f) => f.id === (c.format || 'classic'));
     $('lobbyMeta').textContent = `${c.rounds} rondas · ${c.timeSec || 15}s · ${fmt ? fmt.label.replace(/^[^\s]+\s/, '') : 'Clásico'} · ${c.cat || 'Todas'} · ${c.diff}`;
     if (codeBtn) codeBtn.classList.remove('hidden');
+    if (waBtn) waBtn.classList.remove('hidden');
     if (rv) rv.classList.add('hidden');
+    if (rivalBanner) {
+      let banter = '';
+      for (let i = 0; i < liveRoom.players.length && !banter; i++) {
+        for (let j = i + 1; j < liveRoom.players.length && !banter; j++) {
+          const a = liveRoom.players[i];
+          const b = liveRoom.players[j];
+          banter = getRivalryBanter(a.chibi, a.name, b.chibi, b.name);
+        }
+      }
+      rivalBanner.textContent = banter;
+      rivalBanner.classList.toggle('hidden', !banter);
+    }
     if (playersList) {
       playersList.classList.remove('hidden');
       playersList.innerHTML = liveRoom.players.map((p) => {
@@ -2273,6 +2563,8 @@ function renderOnlineLobby() {
   if (playersList) { playersList.classList.add('hidden'); playersList.innerHTML = ''; }
   if (waitHint) waitHint.classList.add('hidden');
   if (codeBtn) codeBtn.classList.add('hidden');
+  if (waBtn) waBtn.classList.add('hidden');
+  if (rivalBanner) rivalBanner.classList.add('hidden');
   if (startBtn) {
     startBtn.classList.remove('hidden');
     startBtn.disabled = false;
@@ -2525,6 +2817,34 @@ function wireEvents() {
     catch (err) { showOnlineJoinErr(err.message); }
   };
 
+  $('btnShareWhatsApp')?.addEventListener('click', () => {
+    if (!liveRoom) return;
+    const url = buildLiveRoomUrl(liveRoom.code);
+    const text = `¡Únete a mi sala en Chispazo! Código: ${liveRoom.code}\n${url}`;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  });
+  $('btnShareImage')?.addEventListener('click', async () => {
+    if (!lastResultCardData) return;
+    const canvas = renderResultCardCanvas(lastResultCardData);
+    try {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('No se pudo crear la imagen.');
+      const file = new File([blob], 'chispazo-resultado.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: 'Resultado Chispazo', files: [file] });
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'chispazo-resultado.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      showToast('🖼️ Imagen guardada para compartir');
+    } catch {
+      showToast('No se pudo compartir la imagen en este navegador.');
+    }
+  });
   $('btnCopyRoomCode')?.addEventListener('click', () => {
     if (!liveRoom) return;
     shareOrCopy(liveRoom.code, `Código de sala Chispazo: ${liveRoom.code}`, $('btnCopyRoomCode'), '✅ Copiado');
@@ -2776,6 +3096,9 @@ function init() {
   wireEvents();
   syncMenuStage(true);
   updateStartSummary();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('/duelo/sw.js', { scope: '/duelo/' }).catch(() => {});
+  }
   const params = new URLSearchParams(location.search);
   const roomCode = parseLiveRoomFromSearch(location.search);
   const savedLive = loadLiveSession();

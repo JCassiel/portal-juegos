@@ -158,6 +158,80 @@ async function loadRoom(kv, code) {
   return { meta, players };
 }
 
+const COUNTDOWN_MS = 3000;
+const PICK_CATEGORIES = [
+  'Geografía', 'Ciencia', 'Historia', 'Arte y Literatura',
+  'Cine y Música', 'Deporte', 'México', 'Tecnología y Mundo',
+  'Gastronomía y Cultura Pop',
+];
+
+function buildSpecialRounds(rounds, seed) {
+  const map = {};
+  const s = (Number(seed) >>> 0) || 1;
+  if (rounds <= 3) return map;
+  if (rounds === 4) {
+    const opts = ['lightning2x', 'steal', 'vs_leader'];
+    map[2] = opts[s % opts.length];
+    return map;
+  }
+  const mid = Math.max(2, Math.floor(rounds * 0.4));
+  const late = Math.max(mid + 1, Math.min(rounds - 2, Math.floor(rounds * 0.7)));
+  map[mid] = 'last_picks';
+  if (late !== mid && late < rounds - 1) {
+    map[late] = s % 2 === 0 ? 'steal' : 'vs_leader';
+  }
+  map[rounds - 1] = 'lightning2x';
+  return map;
+}
+
+function pickThreeCats(seed, qIndex) {
+  const s = (((Number(seed) >>> 0) ^ ((qIndex + 1) * 1664525)) >>> 0);
+  const out = [];
+  for (let i = 0; i < PICK_CATEGORIES.length && out.length < 3; i++) {
+    const c = PICK_CATEGORIES[(s + i * 3) % PICK_CATEGORIES.length];
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+function initMatchMetaFields(meta, rounds, seed) {
+  meta.specialRounds = buildSpecialRounds(rounds, seed);
+  meta.specialCatByQ = {};
+  meta.qDiffByQ = { 0: 1 };
+  meta.lastPlacePickerId = null;
+  meta.pickerCats = [];
+  meta.midRanks = {};
+  meta.leaderAtRound = {};
+  meta.stealAppliedQ = {};
+}
+
+function getRoundDurationMs(meta, qIndex = meta.qIndex) {
+  const base = (meta.config.timeSec || 15) * 1000;
+  const sp = meta.specialRounds?.[qIndex];
+  if (sp === 'lightning2x') return Math.max(10000, base - 3000);
+  return base;
+}
+
+function getCurrentLeaderId(players) {
+  const active = players.filter((p) => !p.left);
+  if (active.length < 2) return null;
+  const sorted = [...active].sort((a, b) => {
+    if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+    return (a.joinedAt || 0) - (b.joinedAt || 0);
+  });
+  return (sorted[0].score || 0) > 0 ? sorted[0].id : null;
+}
+
+function getLastPlaceId(players) {
+  const active = players.filter((p) => !p.left);
+  if (!active.length) return null;
+  const sorted = [...active].sort((a, b) => {
+    if ((a.score || 0) !== (b.score || 0)) return (a.score || 0) - (b.score || 0);
+    return (b.joinedAt || 0) - (a.joinedAt || 0);
+  });
+  return sorted[0].id;
+}
+
 function getEffectiveQuestionEnd(meta, activePlayers) {
   const qKey = String(meta.qIndex);
   const hasActiveExtraTime = activePlayers.some(
@@ -176,9 +250,56 @@ function ensureHost(meta, players) {
   return false;
 }
 
+function recordRoundCloseStats(meta, players) {
+  const qIdx = meta.qIndex || 0;
+  const qKey = String(qIdx);
+  const active = players.filter((p) => !p.left);
+
+  // Dificultad adaptativa si el modo es progresiva
+  if (meta.config.diff === 'progresiva' && active.length > 0) {
+    const curDiff = meta.qDiffByQ?.[qIdx] || Math.min(3, 1 + Math.floor((qIdx / Math.max(1, meta.config.rounds)) * 3));
+    const okCount = active.filter((p) => p.answers?.[qKey]?.correct).length;
+    const rate = okCount / active.length;
+    const nextDiff = rate >= 0.75 ? Math.min(3, curDiff + 1) : rate <= 0.35 ? Math.max(1, curDiff - 1) : curDiff;
+    if (!meta.qDiffByQ) meta.qDiffByQ = {};
+    meta.qDiffByQ[qIdx + 1] = nextDiff;
+  }
+
+  // Guardar ranking de mitad de partida para calcular remontada
+  if (qIdx === Math.floor(meta.config.rounds / 2) - 1 && Object.keys(meta.midRanks || {}).length === 0) {
+    const sorted = [...active].sort((a, b) => (b.score || 0) - (a.score || 0));
+    meta.midRanks = {};
+    sorted.forEach((p, idx) => { meta.midRanks[p.id] = idx + 1; });
+  }
+
+  // Preparar selector si la siguiente ronda es last_picks
+  const nextSp = meta.specialRounds?.[qIdx + 1];
+  if (nextSp === 'last_picks') {
+    meta.lastPlacePickerId = getLastPlaceId(players);
+    meta.pickerCats = pickThreeCats(meta.config.seed, qIdx + 1);
+  } else {
+    meta.lastPlacePickerId = null;
+    meta.pickerCats = [];
+  }
+}
+
 function syncRoomPhase(meta, players, now) {
   let dirty = ensureHost(meta, players);
   const active = players.filter((p) => !p.left);
+
+  if (meta.status === 'countdown') {
+    if (!meta.countdownUntil || now >= meta.countdownUntil) {
+      meta.status = 'playing';
+      meta.qStartedAt = meta.countdownUntil || now;
+      meta.qDurationMs = getRoundDurationMs(meta, meta.qIndex);
+      meta.countdownUntil = null;
+      if (!meta.leaderAtRound) meta.leaderAtRound = {};
+      meta.leaderAtRound[meta.qIndex] = getCurrentLeaderId(players);
+      meta.updatedAt = now;
+      dirty = true;
+    }
+    return dirty;
+  }
 
   if (meta.status === 'playing') {
     if (!active.length) {
@@ -191,21 +312,31 @@ function syncRoomPhase(meta, players, now) {
     const allAnswered = active.every((p) => Boolean(p.answers && p.answers[qKey]));
     const endsAt = getEffectiveQuestionEnd(meta, active);
     if (allAnswered || now >= endsAt) {
+      recordRoundCloseStats(meta, players);
       meta.status = 'reveal';
-      meta.revealUntil = now + REVEAL_MS;
+      meta.revealUntil = now + (meta.specialRounds?.[meta.qIndex + 1] === 'last_picks' ? REVEAL_MS + 3500 : REVEAL_MS);
       meta.updatedAt = now;
       dirty = true;
     }
   } else if (meta.status === 'reveal') {
     if (!meta.revealUntil || now >= meta.revealUntil) {
-      if (meta.qIndex + 1 >= meta.config.rounds) {
+      const nextIdx = meta.qIndex + 1;
+      if (nextIdx >= meta.config.rounds) {
         meta.status = 'finished';
         meta.revealUntil = null;
       } else {
+        // Si nadie eligió categoría para last_picks, asignar la primera automáticamente
+        if (meta.specialRounds?.[nextIdx] === 'last_picks' && !meta.specialCatByQ?.[nextIdx] && meta.pickerCats?.length) {
+          if (!meta.specialCatByQ) meta.specialCatByQ = {};
+          meta.specialCatByQ[nextIdx] = meta.pickerCats[0];
+        }
         meta.status = 'playing';
-        meta.qIndex += 1;
+        meta.qIndex = nextIdx;
         meta.qStartedAt = now;
+        meta.qDurationMs = getRoundDurationMs(meta, nextIdx);
         meta.revealUntil = null;
+        if (!meta.leaderAtRound) meta.leaderAtRound = {};
+        meta.leaderAtRound[nextIdx] = getCurrentLeaderId(players);
       }
       meta.updatedAt = now;
       dirty = true;
@@ -225,6 +356,8 @@ function sanitizeRoom(meta, players, viewerToken) {
     const ansObj = p.answers && p.answers[qKey] ? p.answers[qKey] : null;
     const isSelf = Boolean(viewer && p.id === viewer.id);
     const totalAns = (p.correct || 0) + (p.wrong || 0);
+    const ansList = Object.values(p.answers || {}).filter((a) => a && a.correct && Number.isFinite(a.timeMs));
+    const bestTimeMs = ansList.length ? Math.min(...ansList.map((a) => a.timeMs)) : 0;
     return {
       id: p.id,
       name: p.name,
@@ -239,6 +372,7 @@ function sanitizeRoom(meta, players, viewerToken) {
       streak: p.streak || 0,
       maxStreak: p.maxStreak || 0,
       avgTimeMs: totalAns > 0 ? Math.round((p.totalTimeMs || 0) / totalAns) : 0,
+      bestTimeMs,
       answeredCurrent: Boolean(ansObj),
       extraTimeOnCurrent: p.extraTimeQ === meta.qIndex,
       lastAnswer:
@@ -249,6 +383,7 @@ function sanitizeRoom(meta, players, viewerToken) {
               points: ansObj.points || 0,
               timeMs: ansObj.timeMs || 0,
               skipped: Boolean(ansObj.skipped),
+              specialBonus: ansObj.specialBonus || 0,
             }
           : null,
       lifelines: isSelf ? { ...(p.lifelines || freshLifelines()) } : undefined,
@@ -263,6 +398,10 @@ function sanitizeRoom(meta, players, viewerToken) {
       if (b.score !== a.score) return b.score - a.score;
       if (b.correct !== a.correct) return b.correct - a.correct;
       return a.joinedAt - b.joinedAt;
+    });
+    mapped.forEach((p, idx) => {
+      const midRank = meta.midRanks?.[p.id];
+      p.comebackGain = midRank ? Math.max(0, midRank - (idx + 1)) : 0;
     });
   }
 
@@ -279,7 +418,14 @@ function sanitizeRoom(meta, players, viewerToken) {
     qIndex: meta.qIndex || 0,
     qStartedAt: meta.qStartedAt || null,
     qDurationMs: meta.qDurationMs || 15000,
+    countdownUntil: meta.countdownUntil || null,
     revealUntil: meta.revealUntil || null,
+    specialRound: meta.specialRounds?.[meta.qIndex || 0] || null,
+    nextSpecialRound: meta.specialRounds?.[(meta.qIndex || 0) + 1] || null,
+    specialCatByQ: meta.specialCatByQ || {},
+    qDiffByQ: meta.qDiffByQ || {},
+    lastPlacePickerId: meta.lastPlacePickerId || null,
+    pickerCats: meta.pickerCats || [],
     updatedAt: meta.updatedAt || meta.createdAt,
     me: viewer
       ? {
@@ -544,10 +690,48 @@ export async function onRequest(context) {
     if (activePlayers.length < MIN_PLAYERS) {
       return json({ ok: false, error: `Se necesitan al menos ${MIN_PLAYERS} jugadores para empezar.` }, 400);
     }
-    meta.status = 'playing';
+    initMatchMetaFields(meta, meta.config.rounds, meta.config.seed);
     meta.qIndex = 0;
-    meta.qStartedAt = now;
     meta.revealUntil = null;
+    if (body.skipCountdown) {
+      meta.status = 'playing';
+      meta.countdownUntil = null;
+      meta.qStartedAt = now;
+      meta.qDurationMs = getRoundDurationMs(meta, 0);
+    } else {
+      meta.status = 'countdown';
+      meta.countdownUntil = now + COUNTDOWN_MS;
+      meta.qStartedAt = now + COUNTDOWN_MS;
+      meta.qDurationMs = getRoundDurationMs(meta, 0);
+    }
+    meta.updatedAt = now;
+    await writeJson(kv, metaKey(code), meta);
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'pickCategory') {
+    if (syncRoomPhase(meta, players, now)) {
+      await writeJson(kv, metaKey(code), meta);
+    }
+    const nextIdx = (meta.qIndex || 0) + 1;
+    if (meta.status !== 'reveal' || meta.specialRounds?.[nextIdx] !== 'last_picks') {
+      return json({ ok: false, error: 'No toca elegir categoría ahora.' }, 409);
+    }
+    const allowedCats = Array.isArray(meta.pickerCats) ? meta.pickerCats : [];
+    const chosen = String(body.cat || '');
+    if (!allowedCats.includes(chosen)) {
+      return json({ ok: false, error: 'Categoría no válida para esta ronda.' }, 400);
+    }
+    const isPicker = !meta.lastPlacePickerId || meta.lastPlacePickerId === player.id;
+    if (!isPicker && meta.hostId !== player.id) {
+      return json({ ok: false, error: 'Solo el último lugar puede elegir categoría.' }, 403);
+    }
+    if (!meta.specialCatByQ) meta.specialCatByQ = {};
+    meta.specialCatByQ[nextIdx] = chosen;
     meta.updatedAt = now;
     await writeJson(kv, metaKey(code), meta);
     return json({
@@ -642,21 +826,38 @@ export async function onRequest(context) {
         player.streak = (player.streak || 0) + 1;
         player.maxStreak = Math.max(player.maxStreak || 0, player.streak);
         const remSec = Math.max(0, (allowedMs - timeMs) / 1000);
-        const mult = player.streak >= 3 ? 1.5 : 1;
-        points = Math.round((100 + remSec * 9 + Math.min(60, player.streak * 6)) * mult);
+        const sp = meta.specialRounds?.[meta.qIndex] || null;
+        const leaderId = meta.leaderAtRound?.[meta.qIndex] || null;
+        const isLeader = Boolean(leaderId && leaderId === player.id);
+        let mult = player.streak >= 3 ? 1.5 : 1;
+        if (sp === 'lightning2x') mult *= 2;
+        let specialBonus = 0;
+        if (sp === 'steal' && leaderId && !isLeader) specialBonus = 35;
+        if (sp === 'vs_leader' && leaderId) specialBonus = isLeader ? 40 : 60;
+        points = Math.round((100 + remSec * 9 + Math.min(60, player.streak * 6)) * mult) + specialBonus;
         player.score = (player.score || 0) + points;
+        player.answers[qKey] = {
+          choice,
+          correct: true,
+          points,
+          timeMs,
+          skipped: false,
+          specialBonus,
+          at: now,
+        };
       } else {
         player.wrong = (player.wrong || 0) + 1;
         player.streak = 0;
+        player.answers[qKey] = {
+          choice,
+          correct: false,
+          points: 0,
+          timeMs,
+          skipped: false,
+          specialBonus: 0,
+          at: now,
+        };
       }
-      player.answers[qKey] = {
-        choice,
-        correct: isCorrect,
-        points,
-        timeMs,
-        skipped: false,
-        at: now,
-      };
     }
 
     await writeJson(kv, playerKey(code, player.id), player);
@@ -679,14 +880,22 @@ export async function onRequest(context) {
     }
     syncRoomPhase(meta, players, now);
     if (meta.status === 'reveal') {
-      if (meta.qIndex + 1 >= meta.config.rounds) {
+      const nextIdx = meta.qIndex + 1;
+      if (nextIdx >= meta.config.rounds) {
         meta.status = 'finished';
         meta.revealUntil = null;
       } else {
+        if (meta.specialRounds?.[nextIdx] === 'last_picks' && !meta.specialCatByQ?.[nextIdx] && meta.pickerCats?.length) {
+          if (!meta.specialCatByQ) meta.specialCatByQ = {};
+          meta.specialCatByQ[nextIdx] = meta.pickerCats[0];
+        }
         meta.status = 'playing';
-        meta.qIndex += 1;
+        meta.qIndex = nextIdx;
         meta.qStartedAt = now;
+        meta.qDurationMs = getRoundDurationMs(meta, nextIdx);
         meta.revealUntil = null;
+        if (!meta.leaderAtRound) meta.leaderAtRound = {};
+        meta.leaderAtRound[nextIdx] = getCurrentLeaderId(players);
       }
       meta.updatedAt = now;
       await writeJson(kv, metaKey(code), meta);
@@ -729,10 +938,20 @@ export async function onRequest(context) {
     meta.matchNum = nextMatchNum;
     meta.config.seed = Math.floor(Math.random() * 0xffffffff);
     meta.playerIds = activePlayers.map((p) => p.id);
-    meta.status = 'playing';
+    initMatchMetaFields(meta, meta.config.rounds, meta.config.seed);
     meta.qIndex = 0;
-    meta.qStartedAt = now;
     meta.revealUntil = null;
+    if (body.skipCountdown) {
+      meta.status = 'playing';
+      meta.countdownUntil = null;
+      meta.qStartedAt = now;
+      meta.qDurationMs = getRoundDurationMs(meta, 0);
+    } else {
+      meta.status = 'countdown';
+      meta.countdownUntil = now + COUNTDOWN_MS;
+      meta.qStartedAt = now + COUNTDOWN_MS;
+      meta.qDurationMs = getRoundDurationMs(meta, 0);
+    }
     meta.updatedAt = now;
 
     const writes = [writeJson(kv, metaKey(code), meta)];

@@ -3,7 +3,7 @@
 // - Personalidad y globos de diálogo (CHAR_QUIPS) + expresiones thinking / streak.
 // - 8 arenas vivas con decoración ambiental temática.
 
-import { ARENAS, BOSSES, CHIBIS } from './storage.js?v=11.1.0';
+import { ARENAS, BOSSES, CHIBIS } from './storage.js?v=11.2.0';
 
 const CHAR_PALETTES = {
   nova:       { body: '#D86840', shade: '#B14E2C', belly: '#F9E6CD', ear: '#E8956F', cheek: '#F09B8A' },
@@ -62,6 +62,8 @@ const ARENA_THEMES = {
   cafe_lluvia:  { label: 'Café de Lluvia', sky: 'linear-gradient(180deg, #DDD9D0 0%, #E7E1D7 62%, #D4C8BA 100%)', table: '#8F6346', tableTop: '#AC7C5B', deco: 'cafe' },
   synthwave:    { label: 'Terraza al Atardecer', sky: 'linear-gradient(180deg, #F9E0D4 0%, #F2C4AE 62%, #E2A38C 100%)', table: '#9E624E', tableTop: '#BA7962', deco: 'terraza' },
   estadio:      { label: 'Kiosco de Feria', sky: 'linear-gradient(180deg, #E2F0E2 0%, #CDE4CE 64%, #B5D2B7 100%)', table: '#7E8E64', tableTop: '#99AA7D', deco: 'kiosco' },
+  mercado:      { label: 'Mercado de Colores', sky: 'linear-gradient(180deg, #FFF1D6 0%, #F8DFBE 64%, #EBC79C 100%)', table: '#B87042', tableTop: '#D18A5A', deco: 'mercado' },
+  sobremesa:    { label: 'Sobremesa de Café', sky: 'linear-gradient(180deg, #F5E8DC 0%, #E8D5C4 62%, #D7BCA7 100%)', table: '#8A5B40', tableTop: '#A87456', deco: 'sobremesa' },
   jardin_noche: { label: 'Jardín Nocturno', sky: 'linear-gradient(180deg, #212438 0%, #323752 60%, #44425E 100%)', table: '#5B4136', tableTop: '#765647', deco: 'noche' },
   fortaleza:    { label: 'Torre de Cantera', sky: 'linear-gradient(180deg, #EFE3DD 0%, #DFC8BD 64%, #C9ABA0 100%)', table: '#8F6A5D', tableTop: '#AD8577', deco: 'torre' },
 };
@@ -94,6 +96,18 @@ function renderArenaDeco(deco) {
       return `<span class="cs-star s1"></span><span class="cs-star s2"></span><span class="cs-star s3"></span><span class="cs-star s4"></span><span class="cs-star s5"></span>`;
     case 'cafe':
       return `<span class="cs-rain r1"></span><span class="cs-rain r2"></span><span class="cs-rain r3"></span><span class="cs-rain r4"></span>`;
+    case 'mercado':
+      return `<svg class="cs-banner cs-deco-mercado" viewBox="0 0 360 44" preserveAspectRatio="none">
+        <path d="M0 5 Q90 20 180 7 T360 5" fill="none" stroke="rgba(112,74,46,0.32)" stroke-width="1.6"/>
+        <rect x="24" y="10" width="22" height="18" rx="3" fill="#D86840" opacity="0.82"/>
+        <rect x="64" y="12" width="22" height="18" rx="3" fill="#E3A336" opacity="0.84"/>
+        <rect x="104" y="13" width="22" height="18" rx="3" fill="#4A8571" opacity="0.8"/>
+        <rect x="234" y="11" width="22" height="18" rx="3" fill="#C74B4B" opacity="0.8"/>
+        <rect x="274" y="10" width="22" height="18" rx="3" fill="#E3A336" opacity="0.84"/>
+        <rect x="314" y="9" width="22" height="18" rx="3" fill="#4A8571" opacity="0.8"/>
+      </svg>`;
+    case 'sobremesa':
+      return `<span class="cs-steam cs-deco-sobremesa s1" aria-hidden="true"></span><span class="cs-steam cs-deco-sobremesa s2" aria-hidden="true"></span><span class="cs-steam cs-deco-sobremesa s3" aria-hidden="true"></span>`;
     case 'terraza':
       return `<span class="cs-lantern l1"></span><span class="cs-lantern l2"></span>`;
     default:
