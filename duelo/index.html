@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="10.1.0" />
+    <meta name="app-version" content="11.0.0" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=10.1.0" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.0.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -97,6 +97,15 @@
         </section>
 
         <section class="play-cta-block" aria-label="Iniciar partida">
+          <div id="tableSetup" class="context-card hidden">
+            <label>Personas en la mesa
+              <select class="input" id="tableSize">
+                <option>2</option><option>3</option><option selected>4</option>
+                <option>5</option><option>6</option><option>7</option><option>8</option>
+              </select>
+            </label>
+            <details><summary>Personalizar nombres</summary><div id="tableNames"></div></details>
+          </div>
           <button class="btn btn-cta" id="btnStartGame" type="button">
             <span>¡Jugar ahora!</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
@@ -117,7 +126,7 @@
         <section class="modes-section" aria-labelledby="featuredModesTitle">
           <div class="section-head">
             <h2 id="featuredModesTitle">Elige cómo jugar</h2>
-            <button class="text-link" id="btnAllModes" type="button">Ver los 30 modos →</button>
+            <button class="text-link" id="btnAllModes" type="button">Ver más →</button>
           </div>
           <div class="featured-grid" id="featuredModesGrid"></div>
         </section>
@@ -163,6 +172,7 @@
         </div>
 
         <!-- Fila 4: Marcador dual -->
+        <div id="tableScores" class="hidden"></div>
         <div class="docked-score-strip">
           <div class="hud-card active-p1" id="hudCard0">
             <div class="hud-top-row">
@@ -488,7 +498,7 @@
             <div class="chip-row" id="catChips"></div>
             <span class="muted" id="bankTotalLabel"></span>
 
-            <div class="group-label">Tiempo por pregunta</div>
+            <div class="group-label">Tiempo por pregunta · Clásico, Duelo 2P y Mesa</div>
             <div class="chip-row" id="timeChips">
               <button class="chip" data-t="10" type="button">10s</button>
               <button class="chip active" data-t="15" type="button">15s</button>
@@ -541,7 +551,7 @@
             <div class="group-label">Trofeos (<span id="trophyCount">0/12</span>)</div>
             <div id="trophiesGrid" class="cos-grid"></div>
             <div class="row-between" style="margin-top:6px">
-              <div class="group-label" style="margin:0">Logros (<span id="achCount">0/72</span>)</div>
+              <div class="group-label" style="margin:0">Logros (<span id="achCount">0/73</span>)</div>
             </div>
             <div class="chip-row" id="achFilterRow">
               <button class="chip active" data-achfilter="all" type="button">Todos</button>
@@ -569,6 +579,7 @@
               <p class="muted">2. Responde rápido para ganar puntos extra, activar chispazos y mantener tu racha.</p>
               <p class="muted">3. Prueba <b>Escalera de Riesgo</b> para multiplicar puntos o asegurar tu bolsa antes de fallar.</p>
               <p class="muted">4. En <b>Duelo Táctico 2P</b> cada jugador cuenta con Escudo, Doble ×2 y +5s.</p>
+              <p class="muted">En <b>Mesa de amigos</b>, elige de 2 a 8 personas. Cada una juega tres turnos con comodines propios. Gana quien sume más puntos. El perfil guarda el progreso del primer jugador.</p>
               <p class="muted">5. Con <b>Sala con amigos</b> generas un enlace único con las mismas preguntas y formato.</p>
             </div>
             <div class="panel-box stack">
@@ -601,6 +612,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=10.1.0"></script>
+    <script type="module" src="/duelo/js/app.js?v=11.0.0"></script>
   </body>
 </html>

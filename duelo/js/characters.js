@@ -3,7 +3,7 @@
 // - Personalidad y globos de diálogo (CHAR_QUIPS) + expresiones thinking / streak.
 // - 8 arenas vivas con decoración ambiental temática.
 
-import { ARENAS, BOSSES, CHIBIS } from './storage.js';
+import { ARENAS, BOSSES, CHIBIS } from './storage.js?v=11.0.0';
 
 const CHAR_PALETTES = {
   nova:       { body: '#D86840', shade: '#B14E2C', belly: '#F9E6CD', ear: '#E8956F', cheek: '#F09B8A' },
@@ -316,6 +316,17 @@ function renderAccessory(accId) {
   }
 }
 
+// Embroidered emblems remain visible even at the small in-game size.
+const embroidery = {
+  nova: 'M61 76l-9 12h7l-1 8 10-13h-7z',
+  kaito: 'M48 81l8 4 4-7 4 7 8-4-4 12H52z',
+  capibara: 'M50 90Q47 74 70 79Q69 96 50 90',
+  luchador: 'M60 76l11 5-3 10-8 5-8-5-3-10z',
+  michi: 'M49 86q9-11 17-3l6-4v14l-6-4q-8 8-17-3',
+  luna: 'M64 76a10 10 0 1 0 6 15Q55 91 64 76',
+  colibri: 'M60 91Q38 75 60 81Q82 75 60 91',
+};
+
 export function renderCharacterSVG(id, opts = {}) {
   const { accessory = 'none', mood = 'idle', className = '' } = opts;
   try {
@@ -353,6 +364,8 @@ export function renderCharacterSVG(id, opts = {}) {
       <rect x="35" y="67" width="50" height="36" rx="18" fill="${p.body}" stroke="${p.shade}" stroke-width="2.4"/>
       <rect x="35" y="67" width="50" height="36" rx="18" fill="url(#${gradId})"/>
       <ellipse cx="60" cy="86" rx="15" ry="12" fill="${p.belly}" opacity="0.92"/>
+      ${embroidery[id] ? `<path d="${embroidery[id]}" fill="${p.shade}"/>` : ''}
+      <path d="M35 72Q60 81 85 72L82 78Q60 87 38 78Z" fill="${p.ear}" stroke="${p.shade}" stroke-width="1.5"/>
       <!-- Detalles superiores -->
       ${renderTopDetails(id, p)}
       <!-- Cabeza -->

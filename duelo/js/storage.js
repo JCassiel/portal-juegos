@@ -67,6 +67,7 @@ export const ARENAS = [
 ];
 
 export const FRAMES = [
+  { id: 'olivo', name: 'Olivo y lino', cost: 0, milestone: 'Juega 3 mesas de amigos' },
   { id: 'neon', name: 'Chispazo', cost: 0 },
   { id: 'atardecer', name: 'Barro al Atardecer', cost: 80 },
   { id: 'esmeralda', name: 'Jardín de Salvia', cost: 120 },
@@ -114,6 +115,7 @@ export function getRankTitle(level) {
 
 const ACH_BASE = [
   ['first_game', 'Primera partida', 'Completa 1 partida', (s) => s.stats.games >= 1],
+  ['olivo', 'Buena compañía', 'Juega 3 mesas de amigos y gana el marco Olivo y lino', (s) => s.stats.modes.pasar_jugar >= 3],
   ['first_win', 'Primera victoria', 'Gana 1 partida', (s) => s.stats.wins >= 1],
   ['games_5', 'Habitual', 'Juega 5 partidas', (s) => s.stats.games >= 5],
   ['games_15', 'Veterano', 'Juega 15 partidas', (s) => s.stats.games >= 15],
@@ -141,7 +143,7 @@ const ACH_BASE = [
   ['mode_supervivencia', 'Superviviente', 'Juega Supervivencia', (s) => (s.stats.modes.supervivencia || 0) >= 1],
   ['mode_extrema', 'Sin miedo', 'Juega Nivel Picante', (s) => (s.stats.modes.extrema || 0) >= 1],
   ['mode_duelo', 'Duelista 2P', 'Juega Duelo 2P', (s) => (s.stats.modes.duelo || 0) >= 1],
-  ['mode_pasar', 'Pasar y Jugar', 'Juega Pasar y Jugar', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
+  ['mode_pasar', 'Mesa de amigos', 'Juega una partida en la mesa de amigos', (s) => (s.stats.modes.pasar_jugar || 0) >= 1],
   ['mode_coop', 'Equipo unido', 'Juega En Equipo 2P', (s) => (s.stats.modes.coop_2p || 0) >= 1],
   ['mode_online', 'Retador Online', 'Juega una sala con código', (s) => (s.stats.modes.online || 0) >= 1],
   ['mode_cup', 'Trío de Juegos', 'Juega Trío de Juegos', (s) => (s.stats.modes.cup || 0) >= 1],
@@ -418,7 +420,8 @@ export function saveState(state) {
 
 export function recordRecentQuestions(state, ids) {
   if (!Array.isArray(ids) || ids.length === 0) return;
-  const merged = Array.from(new Set([...(state.recentQuestionIds || []), ...ids]));
+  const added = new Set(ids);
+  const merged = [...(state.recentQuestionIds || []).filter(id => !added.has(id)), ...added];
   state.recentQuestionIds = merged.slice(-350);
   saveState(state);
 }
@@ -485,6 +488,7 @@ export function recordMatchResult(state, result) {
   ACHIEVEMENTS.forEach((a) => {
     if (!s.achievements.includes(a.id) && a.check(s)) {
       s.achievements.push(a.id);
+      if (a.id === 'olivo') s.unlocked.frames.push('olivo');
       s.stars += 25;
       newAch.push(a);
     }

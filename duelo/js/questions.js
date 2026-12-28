@@ -3,7 +3,7 @@
 // +14 Melodías, +145 palabras de Ahorcado y 50 retos de Basta verificados.
 
 import { ARTE } from './bank/arte.js';
-import { CHISPAZO_EXTRA } from './bank/chispazo_extra.js';
+import { CHISPAZO_EXTRA } from './bank/chispazo_extra.js?v=11.0.0';
 import {
   CHISPAZO_APPROX,
   CHISPAZO_BASTA_EXTRA,
@@ -246,21 +246,6 @@ export function shuffle(arr, rng = Math.random) {
 }
 
 // Evita 3+ preguntas seguidas de la misma categoría cuando no hay filtro de categoría
-function interleaveByCategory(list) {
-  if (list.length <= 2) return list;
-  const remaining = list.slice();
-  const out = [];
-  while (remaining.length > 0) {
-    const prev1 = out.length > 0 ? out[out.length - 1].cat : null;
-    const prev2 = out.length > 1 ? out[out.length - 2].cat : null;
-    const avoidCat = prev1 && prev1 === prev2 ? prev1 : prev1;
-    let idx = remaining.findIndex((q) => q.cat !== avoidCat);
-    if (idx === -1) idx = 0;
-    out.push(remaining.splice(idx, 1)[0]);
-  }
-  return out;
-}
-
 export function pickQuestions({
   count = 10,
   cat = '',
@@ -269,6 +254,7 @@ export function pickQuestions({
   progressive = true,
   rng = Math.random,
   recentIds = null,
+  legacyRoom = false,
 } = {}) {
   const isSeeded = rng !== Math.random;
   const recentSet = !isSeeded && Array.isArray(recentIds) ? new Set(recentIds) : new Set();
@@ -283,20 +269,58 @@ export function pickQuestions({
     base = base.concat(shuffle(globalMore, rng));
   }
 
-  let fresh = base.filter((q) => !recentSet.has(q.id));
-  if (fresh.length < count) {
-    fresh = fresh.concat(shuffle(base.filter((q) => recentSet.has(q.id)), rng));
+  if (legacyRoom) {
+    const original = base.filter(q => !q.id.startsWith('cx_') || Number(q.id.slice(3)) <= 210);
+    return pickLegacyRoom(original, count, cat, progressive, rng);
   }
-  const dedup = (arr) => {
-    const seen = new Set();
-    return arr.filter((q) => {
-      if (!q || seen.has(q.id)) return false;
-      seen.add(q.id);
-      return true;
-    });
-  };
-  const pool = dedup(fresh);
 
+  // Always exhaust unseen cards before recycling the oldest entries.
+  const pool = shuffle(base.filter(q => !recentSet.has(q.id)), rng);
+  const byId = new Map(base.map(q => [q.id, q]));
+  for (const id of recentSet) {
+    if (pool.length >= count) break;
+    if (byId.has(id)) pool.push(byId.get(id));
+  }
+
+  // Break ties in shuffled order. Keep category counts across difficulty changes.
+  const usage = new Map();
+  const picked = [];
+  while (picked.length < count && pool.length) {
+    const target = progressive ? 1 + Math.floor(3 * picked.length / count) : 0;
+    let best = 0;
+    let min = Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const q = pool[i];
+      const penalty = target ? Math.abs(q.diff - target) * (count + 1) : 0;
+      const score = penalty + (usage.get(q.cat) || 0);
+      if (score < min) {
+        best = i;
+        min = score;
+        if (!score) break;
+      }
+    }
+    const [q] = pool.splice(best, 1);
+    usage.set(q.cat, (usage.get(q.cat) || 0) + 1);
+    picked.push(q);
+  }
+  return picked;
+}
+
+// Freeze v10 selection for invitations shared before the upgrade.
+function interleaveByCategory(list) {
+  if (list.length <= 2) return list;
+  const remaining = list.slice();
+  const out = [];
+  while (remaining.length > 0) {
+    const prev1 = out.length > 0 ? out[out.length - 1].cat : null;
+    let idx = remaining.findIndex((q) => q.cat !== prev1);
+    if (idx === -1) idx = 0;
+    out.push(remaining.splice(idx, 1)[0]);
+  }
+  return out;
+}
+
+function pickLegacyRoom(pool, count, cat, progressive, rng) {
   if (!progressive) {
     const picked = shuffle(pool, rng).slice(0, Math.min(count, pool.length));
     return cat ? picked : interleaveByCategory(picked);
@@ -316,6 +340,5 @@ export function pickQuestions({
     const extras = shuffle(pool.filter((q) => !picked.includes(q)), rng);
     picked.push(...extras.slice(0, count - picked.length));
   }
-  const finalList = dedup(picked).slice(0, count);
-  return finalList;
+  return picked.slice(0, count);
 }

@@ -31,6 +31,7 @@ export function generateRoomId() {
 
 export function encodeRoomConfig(config) {
   const compact = {
+    v: config.edition,
     k: config.code || generateRoomId(),
     n: Number(config.rounds) || 10,
     c: config.cat || '',
@@ -55,6 +56,7 @@ export function decodeRoomConfig(token) {
   }
   const fmt = ['classic', 'mix', 'vf', 'emojis'].includes(parsed.f) ? parsed.f : 'classic';
   return {
+    edition: parsed.v === 11 ? 11 : undefined,
     code: String(parsed.k || 'CHP-SALA'),
     rounds: Math.max(4, Math.min(20, Number(parsed.n) || 10)),
     cat: String(parsed.c || ''),

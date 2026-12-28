@@ -1166,7 +1166,6 @@ body.in-game .topbar { display: none !important; }
 #viewGame.density-compact .opts-grid { gap: 5px; }
 #viewGame.density-compact .opt-btn { padding: 5px 10px; font-size: 13px; line-height: 1.15; min-height: 48px; }
 
-#viewGame.density-tight .stage-wrap { display: none !important; }
 #viewGame.density-tight .taunt-mini { display: none !important; }
 #viewGame.density-tight .slim-top-bar { min-height: 34px; padding: 3px 6px; }
 #viewGame.density-tight .hud-card { padding: 3px 8px; }
@@ -1920,3 +1919,58 @@ body[data-frame='fogata'] .compare-col.winner { background: #42311A; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Mesa de amigos */
+#tableSetup { width:100%; text-align:left; margin-bottom:10px }
+#tableSetup label { display:flex; align-items:center; justify-content:space-between; font-weight:800 }
+#tableSize { width:82px }
+#tableSetup summary { cursor:pointer; padding:10px 0; color:var(--terracotta) }
+#tableNames { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+#tableNames input[hidden], .table-game .docked-score-strip { display:none }
+#tableScores { display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:3px }
+#tableScores span { border-radius:10px; background:var(--surface); text-align:center; font-size:12px; font-weight:800; padding:4px 0 }
+#tableScores .current { background:#356451; color:white }
+#resTitle,.compare-col h3 { overflow-wrap:anywhere }
+@media(max-width:519px) {
+  #btnOpenOnlineCard { grid-column:1/-1; min-height:54px }
+  .featured-grid .mode-card { padding:12px }
+}
+#viewGame .stage-wrap { display:block; height:clamp(40px,7dvh,62px) }
+#viewGame .cs-actors { justify-content:space-between; padding:0 10px; align-items:center }
+#viewGame .cs-avatar { width:clamp(34px,6dvh,52px); height:clamp(34px,6dvh,52px) }
+#viewGame .cs-shadow { width:34px; height:5px }
+#viewGame .cs-vs,#stageArenaTag,#viewGame .taunt-mini { display:none }
+#stageCallout { top:50%; transform:translate(-50%,-50%); max-width:60%; color:#593725; font-size:12px }
+#viewGame .cs-bubble { top:20%; transform:none; max-width:55vw; animation:none }
+#viewGame .cs-left .cs-bubble { left:105% }
+#viewGame .cs-right .cs-bubble { right:105% }
+#stage3dWrap:has(.cs-bubble:not(.hidden)) #stageCallout { display:none }
+#viewGame .lifelines-row .btn { min-height:44px }
+#viewGame #qText { font-size:clamp(17px,2.4dvh,24px); flex:none }
+#viewGame #optsGrid .opt-btn { font-size:clamp(15px,2dvh,18px); min-height:50px; animation:qSlideIn .22s ease backwards }
+#optsGrid .opt-btn:nth-child(even) { animation-delay:40ms }
+#viewGame.density-tight #qText { font-size:16px }
+#viewGame.density-ultra #optsGrid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#viewGame.density-ultra .opt-state:empty { display:none }
+#viewGame.density-ultra #optsGrid .opt-btn { padding:5px; font-size:14px }
+@media(max-height:680px) {
+  #viewGame { gap:3px }
+  #viewGame .hud-sub-row { display:none }
+  #viewGame .hero-q-card { gap:4px; padding:6px 8px }
+  #viewGame .opts-grid { gap:4px }
+  #viewGame .opt-btn { padding:4px 8px }
+}
+body[data-frame='olivo'] { --terracotta:#90502f; --surface:#fffdf2; --border:#c7cda7; background:linear-gradient(160deg,#e1ebcf,#f8ebcd) }
+@media(max-height:700px) {
+  .action-dock .msg-row:has(#msgBar:empty):has(#btnNextQuick.hidden),
+  .action-dock:has(#btnNextQuick:not(.hidden)) .lifelines-row { display:none }
+}
+#viewGame.density-ultra .opt-btn .key { display:none }
+#viewGame.density-ultra .hero-q-card { gap:3px; padding:5px }
+#viewGame.density-list #optsGrid { grid-template-columns:1fr }
+#viewGame.density-list #optsGrid .opt-btn { min-height:44px; padding:2px 5px }
+#viewGame.density-list .q-header { display:none }
+#viewGame.density-list .hud-sub-row { display:none }
+#viewGame.density-list #qText { font-size:15px }
+#handoffOverlay { background:radial-gradient(ellipse at top,#f7dfbd,#dbc1a4) }
+#handoffTitle { overflow-wrap:anywhere }

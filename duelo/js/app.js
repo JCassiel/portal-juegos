@@ -1,16 +1,16 @@
-// Chispazo v10.0 — Lógica principal con 30 modos, 9 categorías (+1,700 reactivos),
+// Chispazo v11.0 — Lógica principal con 30 modos, 9 categorías (+1,700 reactivos),
 // 16 personajes con personalidad y globos de diálogo, Escalera de Riesgo,
-// Duelo Táctico 2P, Maestría Temática, 72 logros, efectos de celebración y salas por código.
+// Duelo Táctico 2P, Maestría Temática, 73 logros, efectos de celebración y salas por código.
 
 import { audio } from './audio.js?v=10.0';
-import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=10.0';
-import { FORMATS, MODE_GROUPS, MODE_MAP, MODES } from './modes.js?v=10.0';
+import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.0.0';
+import { FORMATS, MODE_GROUPS, MODE_MAP, MODES } from './modes.js?v=11.0.0';
 import {
   buildInviteUrl,
   generateRoomId,
   parseInviteFromSearch,
   parseRoomInput,
-} from './online.js?v=10.0.2';
+} from './online.js?v=11.0.0';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -25,7 +25,7 @@ import {
   V6_EMOJIS,
   V6_MELODY,
   V6_VF,
-} from './questions.js?v=10.0';
+} from './questions.js?v=11.0.0';
 import {
   ACCESSORIES,
   ACHIEVEMENTS,
@@ -45,7 +45,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js';
+} from './storage.js?v=11.0.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,7 +66,7 @@ let activeAchFilter = 'all';
 let match = null;
 let onlineSession = null;
 let lastOnlineResultUrl = '';
-let lastTwoPlayerStarter = 1;
+let lastLocalStarter = 1;
 let tickTimer = null;
 let nextTimeout = null;
 let pendingNextFn = null;
@@ -83,7 +83,7 @@ let playStage = null;
 let resStage = null;
 
 // 6 tarjetas = cuadrícula completa 3×2 en escritorio y 2×3 en móvil
-const FEATURED_MODES = ['clasico', 'duelo', '__online__', 'escalera', 'diario', 'ruleta'];
+const FEATURED_MODES = ['clasico', 'pasar_jugar', '__online__'];
 const SCHOOL_GRADES = ['Primaria', 'Secundaria', 'Prepa', 'Universidad', 'Posgrado'];
 const LADDER_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5];
 const TAUNTS = ['¡Buen ritmo!', '¡Qué buena pregunta!', '¡El tiempo suma bono!', '¡A encender chispas!'];
@@ -131,7 +131,7 @@ function fitQuestionLayout() {
   const view = $('viewGame');
   const card = $('heroQCard');
   if (!view || !card || view.classList.contains('hidden')) return;
-  view.classList.remove('density-compact', 'density-tight', 'density-ultra');
+  view.classList.remove('density-compact', 'density-tight', 'density-ultra', 'density-list');
   const overflows = () => card.scrollHeight > card.clientHeight + 1 || document.documentElement.scrollHeight > window.innerHeight + 1;
   if (!overflows()) return;
   view.classList.add('density-compact');
@@ -139,6 +139,7 @@ function fitQuestionLayout() {
   view.classList.add('density-tight');
   if (!overflows()) return;
   view.classList.add('density-ultra');
+  if (overflows()) view.classList.add('density-list');
 }
 
 function showToast(msg) {
@@ -337,7 +338,7 @@ function syncHeroPlayerPill() {
   const av = $('heroCharAvatar');
   if (av) av.innerHTML = renderCharacterSVG(p1.id, { accessory: state.equipped.accessory || 'none' });
   if ($('heroCharLabel')) {
-    $('heroCharLabel').textContent = def.twoPlayer
+    $('heroCharLabel').textContent = def.table ? 'Mesa de amigos' : def.twoPlayer
       ? `${state.player1 || 'Jugador 1'} vs ${state.player2 || 'Jugador 2'}`
       : `${state.player1 || 'Jugador 1'} · ${p1.name}`;
   }
@@ -350,6 +351,26 @@ function syncHeroPlayerPill() {
   }
   if ($('homeStarsPill')) $('homeStarsPill').textContent = `⭐ ${state.stars}`;
   if ($('starsBadge')) $('starsBadge').textContent = `⭐ ${state.stars}`;
+}
+
+const tableRounds = 3;
+function configureTable(names = []) {
+  const size = Number($('tableSize').value);
+  const fields = $('tableNames');
+  const defaults = [state.player1, state.player2];
+  for (let i = 0; i < 8; i++) {
+    const input = fields.children[i] || document.createElement('input');
+    input.className = 'input';
+    input.maxLength = 14;
+    input.placeholder = 'Jugador ' + (i + 1);
+    input.setAttribute('aria-label', input.placeholder);
+    if (!input.parentNode) {
+      input.value = defaults[i] || '';
+      fields.append(input);
+    }
+    if (names[i]) input.value = names[i];
+    input.hidden = i >= size;
+  }
 }
 
 function updateStartSummary() {
@@ -369,7 +390,10 @@ function updateStartSummary() {
         : def.ladder
           ? `${def.name} · ${def.questions} rondas · Hasta ×5`
           : `${def.name} · ${rounds} rondas${fmtPart} · ${catText}`;
-  if ($('startSummary')) $('startSummary').textContent = summary;
+  $('tableSetup').classList.toggle('hidden', !def.table);
+  if (def.table) configureTable();
+  $('startSummary').textContent = def.table
+    ? `${$('tableSize').value} personas · ${tableRounds} turnos por persona · Trivia · ${catText}` : summary;
   if ($('bossOptsBox')) $('bossOptsBox').classList.toggle('hidden', !def.bossHp);
 }
 
@@ -621,9 +645,10 @@ function renderSettingsCosmetics() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `chip${eq ? ' active' : ''}`;
-      b.textContent = eq ? `✓ ${f.name}` : owned ? f.name : `${f.name} · ${f.cost}⭐`;
+      b.textContent = eq ? `✓ ${f.name}` : owned ? f.name : `${f.name} · ${f.milestone || f.cost + "⭐"}`;
       b.onclick = () => {
         if (owned) state.equipped.frame = f.id;
+        else if (f.milestone) return showToast(f.milestone);
         else if (state.stars >= f.cost) { state.stars -= f.cost; state.unlocked.frames.push(f.id); state.equipped.frame = f.id; audio.play('unlock'); audio.haptic([15, 25, 15], state.hapticsEnabled); showToast(`✨ Tema ${f.name} desbloqueado`); }
         else return showToast(`Necesitas ${f.cost} estrellas.`);
         saveState(state); applyFrame(); renderSettingsCosmetics(); syncHeroPlayerPill();
@@ -667,6 +692,7 @@ function saveInProgress() {
     lives: match.lives, bossHp: match.bossHp, cat: match.cat, diffKey: match.diffKey,
     format: match.format, ladderBag: match.ladderBag || 0, ladderStep: match.ladderStep || 0,
     questions: match.questions.slice(0, 30),
+    roundTime: match.roundTime, names: match.names, pStats: match.pStats, usedByPlayer: match.usedByPlayer,
   };
   saveState(state);
 }
@@ -676,9 +702,13 @@ function clearSavedMatch() { state.savedMatch = null; saveState(state); renderRe
 function pickFreshSpecial(arr, prefix, count, rng, isSeeded) {
   const recentSet = !isSeeded ? new Set(state.recentQuestionIds || []) : new Set();
   const tagged = arr.map((item, idx) => ({ item, id: `${prefix}_${idx}` }));
-  let fresh = tagged.filter((x) => !recentSet.has(x.id));
-  if (fresh.length < count) fresh = fresh.concat(shuffle(tagged.filter((x) => recentSet.has(x.id)), rng));
-  return shuffle(fresh, rng).slice(0, Math.min(count, tagged.length));
+  const fresh = shuffle(tagged.filter(x => !recentSet.has(x.id)), rng);
+  const byId = new Map(tagged.map(x => [x.id, x]));
+  for (const id of recentSet) {
+    if (fresh.length >= count) break;
+    if (byId.has(id)) fresh.push(byId.get(id));
+  }
+  return fresh.slice(0, count);
 }
 
 function buildQuestionsForFormat(format, count, cat, bounds, rng, isOnline, isDaily) {
@@ -711,7 +741,7 @@ function buildQuestionsForFormat(format, count, cat, bounds, rng, isOnline, isDa
     const mcCount = Math.max(3, Math.ceil(count * 0.5));
     const mc = pickQuestions({
       count: mcCount, cat: isDaily ? '' : cat, minDiff: bounds.minDiff, maxDiff: bounds.maxDiff,
-      progressive: bounds.progressive, rng, recentIds: isSeeded ? null : state.recentQuestionIds,
+      progressive: bounds.progressive, rng, legacyRoom: isOnline && !match.onlineConfig.edition, recentIds: isSeeded ? null : state.recentQuestionIds,
     });
     const vf = pickFreshSpecial(V6_VF, 'vf', Math.max(1, Math.floor(count * 0.2)), rng, isSeeded).map(({ item, id }) => ({
       id, cat: item.cat, diff: Math.min(3, item.lv || 1), q: item.q,
@@ -729,7 +759,7 @@ function buildQuestionsForFormat(format, count, cat, bounds, rng, isOnline, isDa
   }
   return pickQuestions({
     count, cat: isDaily ? '' : cat, minDiff: bounds.minDiff, maxDiff: bounds.maxDiff,
-    progressive: bounds.progressive, rng, recentIds: isSeeded ? null : state.recentQuestionIds,
+    progressive: bounds.progressive, rng, legacyRoom: isOnline && !match.onlineConfig.edition, recentIds: isSeeded ? null : state.recentQuestionIds,
   });
 }
 
@@ -756,10 +786,11 @@ function startMode(modeId, opts = {}) {
   const diffKey = isOnline ? opts.onlineConfig.diff : opts.diff || $('selDiff')?.value || 'progresiva';
   const format = isOnline
     ? (opts.onlineConfig.format || 'classic')
-    : (def.daily || def.type === 'basta' || def.type === 'ahorcado' || def.type === 'simon' ? 'classic' : opts.format || selectedFormat);
+    : (def.table || def.daily || def.type === 'basta' || def.type === 'ahorcado' || def.type === 'simon' ? 'classic' : opts.format || selectedFormat);
   const bounds = diffBounds(diffKey);
   const rng = isOnline ? createSeededRng(opts.onlineConfig.seed) : def.daily ? createSeededRng(hashDateSeed(todayISO())) : Math.random;
-  const totalQ = isOnline
+  const seats = def.table ? (opts.resumeData?.scores.length || Number($('tableSize').value)) : 2;
+  const totalQ = def.table ? seats * tableRounds : isOnline
     ? opts.onlineConfig.rounds
     : Number(opts.rounds || (def.mastery || def.ladder ? def.questions : (def.twoPlayer || def.type === 'trivia' ? $('selRounds')?.value : def.questions)) || def.questions || 10);
 
@@ -770,15 +801,16 @@ function startMode(modeId, opts = {}) {
 
   let initialTurn = 0;
   if (is2p && opts.swapStarter) {
-    lastTwoPlayerStarter = 1 - lastTwoPlayerStarter;
-    initialTurn = lastTwoPlayerStarter;
+    lastLocalStarter = (lastLocalStarter + 1) % seats;
+    initialTurn = lastLocalStarter;
   } else if (is2p) {
-    lastTwoPlayerStarter = 0;
+    lastLocalStarter = 0;
   }
 
   match = {
     modeId: def.id, def, isOnline, onlineConfig: opts.onlineConfig || null, rivalResult: opts.rivalResult || null,
     rng, cat, diffKey, format,
+    roundTime: opts.resumeData?.roundTime || selectedTime,
     seed: isOnline ? opts.onlineConfig.seed : Math.floor(Math.random() * 0xffffffff),
     names: [state.player1, is2p ? state.player2 : def.bossHp ? boss.name : 'La Casa'],
     chibis: [p1Chibi, oppChibi],
@@ -798,7 +830,24 @@ function startMode(modeId, opts = {}) {
     cupStage: 0, hang: null, simon: null, isDual,
   };
 
+  if (def.table) {
+    $('tableSize').value = seats;
+    configureTable(opts.resumeData?.names);
+    match.names = Array.from($('tableNames').children).slice(0, seats)
+      .map(input => input.value.trim() || input.placeholder);
+    for (let i = 2; i < seats; i++) {
+      match.scores.push(0);
+      match.pStats.push(makePlayerStats());
+      match.usedByPlayer.push({ f: false, p: false, s: false });
+      match.chibis.push(CHIBIS[i].id);
+    }
+  }
+  $('viewGame').inert = false;
+  $('viewGame').classList.toggle('table-game', !!def.table);
+  $('tableScores').classList.toggle('hidden', !def.table);
   if (opts.resumeData) {
+    match.pStats = opts.resumeData.pStats || match.pStats;
+    match.usedByPlayer = opts.resumeData.usedByPlayer || match.usedByPlayer;
     Object.assign(match, {
       i: opts.resumeData.i || 0, scores: opts.resumeData.scores || [0, 0],
       turn: opts.resumeData.turn || 0, lives: opts.resumeData.lives ?? match.lives,
@@ -857,9 +906,15 @@ function startMode(modeId, opts = {}) {
 function promptHandoff() {
   if (!match) return;
   clearTimers();
-  $('handoffTitle').textContent = `Pasa el teléfono a ${match.names[match.turn]}`;
-  $('handoffSub').textContent = `Ronda ${match.i + 1} de ${match.questions.length} — sin ver la respuesta.`;
+  if (match.i >= match.questions.length) return finishMatch();
+  $('handoffTitle').textContent = `Turno de ${match.names[match.turn]} · J${match.turn + 1}`;
+  $('handoffSub').textContent = match.def.table
+    ? `Pasa el dispositivo · Vuelta ${1 + Math.floor(match.i / match.names.length)} de ${Math.ceil(match.questions.length / match.names.length)} · ${match.scores[match.turn]} pts`
+    : `Ronda ${match.i + 1} de ${match.questions.length} — sin ver la respuesta.`;
+  match.locked = true;
+  $('viewGame').inert = true;
   $('handoffOverlay').classList.remove('hidden');
+  $('btnHandoffReady').focus({ preventScroll: true });
   audio.play('turnSwitch');
 }
 
@@ -894,7 +949,7 @@ function updateHud() {
   const p0 = match.pStats[0];
   const p1 = match.pStats[1];
   const prog = d.blitz ? `${Math.ceil(match.blitzLeft)}s` : d.type === 'ahorcado' || (d.type === 'cup' && match.cupStage === 1) ? `${match.hang.idx + 1}/${match.hang.words.length}` : d.type === 'simon' || (d.type === 'cup' && match.cupStage === 2) ? `${match.simon.round}/${match.simon.maxRound}` : `${Math.min(match.i + 1, match.questions.length)}/${match.questions.length}`;
-  $('stageModePill').textContent = `${d.icon} ${d.name} • ${prog}`;
+  $('stageModePill').textContent = d.table ? `Mesa · ${prog}` : `${d.icon} ${d.name} • ${prog}`;
 
   const strip = $('modeStrip');
   const showStrip = Boolean(d.bossHp || d.raceGoal || d.hotPotato || d.twoPlayer || d.ladder || d.mastery);
@@ -937,9 +992,17 @@ function updateHud() {
         : d.coop
           ? `🧡 Equipo • ${match.scores[0] + match.scores[1]}/${d.coopGoal}`
           : `Turno de ${match.names[match.turn]}`;
-    $('modeStripRight').textContent = d.coop ? '❤️'.repeat(Math.max(0, match.lives)) : `P${match.turn + 1}`;
+    $('modeStripRight').textContent = d.coop ? '❤️'.repeat(Math.max(0, match.lives)) : `J${match.turn + 1}`;
   }
 
+  if (d.table) {
+    $('tableScores').replaceChildren(...match.scores.map((score, i) => {
+      const badge = document.createElement('span');
+      badge.textContent = `J${i + 1} · ${score}`;
+      badge.classList.toggle('current', i === match.turn);
+      return badge;
+    }));
+  }
   $('hudName0').textContent = match.names[0];
   $('hudScore0').textContent = String(match.scores[0]);
   $('hudMeta0').textContent = `🔥 ${p0.streak} · ✅ ${p0.correct}`;
@@ -957,7 +1020,7 @@ function updateHud() {
     $('hudCard1').classList.remove('active-p2');
   }
 
-  if (playStage) playStage.highlightActiveTurn(d.twoPlayer && match.turn === 1 ? 'right' : 'left');
+  if (playStage) playStage.highlightActiveTurn(d.twoPlayer && !d.table && match.turn === 1 ? 'right' : 'left');
 }
 
 function hideSubPanels() {
@@ -966,7 +1029,7 @@ function hideSubPanels() {
 
 function maybeStartSuddenDeath() {
   const d = match.def;
-  if (!d.twoPlayer || d.coop || match.scores[0] !== match.scores[1] || match.suddenDeathRounds >= 3) return false;
+  if (d.table || !d.twoPlayer || d.coop || match.scores[0] !== match.scores[1] || match.suddenDeathRounds >= 3) return false;
   match.suddenDeathRounds += 1; match.inSuddenDeath = true;
   const usedIds = new Set(match.questions.map((q) => q.id));
   match.questions.push(...pickQuestions({ count: 2, cat: match.cat, minDiff: 2, maxDiff: 3, progressive: false, rng: match.rng, recentIds: Array.from(usedIds) }));
@@ -1055,14 +1118,16 @@ function renderCurrentStep() {
     updateHud(); return;
   }
 
-  let tMax = match.stealAttempt ? 7 : match.inSuddenDeath ? 10 : d.blitz ? match.blitzLeft : d.bomb ? match.bombTime : d.hotPotato ? Math.max(5, match.potatoTime) : d.time || selectedTime;
+  const roundTime = d.table || d.id === 'clasico' || d.id === 'duelo' ? match.roundTime : d.time;
+  let tMax = match.stealAttempt ? 7 : match.inSuddenDeath ? 10 : d.blitz ? match.blitzLeft : d.bomb ? match.bombTime : d.hotPotato ? Math.max(5, match.potatoTime) : roundTime || selectedTime;
   if (match.ruMod && match.ruMod.bonusTime) tMax += match.ruMod.bonusTime;
   match.maxTime = Math.max(3, tMax); match.left = match.maxTime; match.qStartAt = performance.now();
 
   if (playStage && q.cat) {
+    if (d.table) playStage.setCharacters(match.chibis[match.turn], null, false, match.turn === 0 ? state.equipped.accessory : 'none');
     const aId = match.inSuddenDeath ? 'fortaleza' : resolveMatchArena(d, catArena(q.cat));
     playStage.setArena(aId); $('stageArenaTag').textContent = arenaById(aId).name;
-    playStage.setMood('idle', d.twoPlayer && match.turn === 1 ? 'right' : 'left');
+    playStage.setMood('idle', d.twoPlayer && !d.table && match.turn === 1 ? 'right' : 'left');
   }
 
   hideSubPanels();
@@ -1113,7 +1178,7 @@ function tick() {
   match.left = Math.max(0, match.left - 0.1);
   updateTimerUI(match.left, match.maxTime);
   if (match.left <= 4 && match.left > 0.2) {
-    playStage?.setMood('thinking', match.def.twoPlayer && match.turn === 1 ? 'right' : 'left');
+    playStage?.setMood('thinking', match.def.twoPlayer && !match.def.table && match.turn === 1 ? 'right' : 'left');
   }
   if (match.left <= 3 && Math.abs((match.left * 10) % 10) < 0.2 && match.left > 0.1) audio.play('tick');
   if (match.left <= 0) { if (match.cur && match.cur.isApprox) submitApprox(true); else answerTrivia(null, -1); }
@@ -1162,7 +1227,7 @@ function answerTrivia(btn, origIdx) {
   });
 
   const actor = d.twoPlayer ? match.turn : 0; const ps = match.pStats[actor];
-  const side = actor === 0 ? 'left' : 'right';
+  const side = d.table || actor === 0 ? 'left' : 'right';
   ps.answers += 1; ps.totalTimeMs += Math.min(elapsed, match.maxTime * 1000);
   const fast = match.left >= match.maxTime * 0.55;
 
@@ -1250,7 +1315,7 @@ function answerTrivia(btn, origIdx) {
   match.stealAttempt = false; match.buzzLocked = false; match.currentBet = null; match.ruMod = null;
   match.activeTactic = { shield: false, double: false };
   announceSR($('msgBar').textContent || (ok ? 'Respuesta correcta' : 'Respuesta incorrecta'));
-  match.i += 1; if (d.twoPlayer && d.type !== 'buzzer') match.turn = 1 - match.turn;
+  match.i += 1; if (d.twoPlayer && d.type !== 'buzzer') match.turn = (match.turn + 1) % match.names.length;
   updateHud();
   updateLifelineButtons();
   const nextFn = () => {
@@ -1347,6 +1412,7 @@ function finishMatch() {
   let title = '🎉 ¡Qué chispazo!'; let sub = `${d.icon} ${d.name}`; lastOnlineResultUrl = '';
   const cw = $('resCompareWrap'); cw.innerHTML = ''; cw.classList.add('hidden');
   $('btnCopyResultUrl').classList.add('hidden');
+  $('btnChallengeFriend').classList.toggle('hidden', !!d.table);
 
   if (match.isOnline) {
     const myRes = { name: match.names[0], chibi: match.chibis[0], score: match.scores[0], correct: p0.correct, wrong: p0.wrong, maxStreak: p0.maxStreak, avgTimeMs: p0.answers ? Math.round(p0.totalTimeMs / p0.answers) : 0, bestCat: bestCategory(p0.catHits) };
@@ -1364,6 +1430,15 @@ function finishMatch() {
     const ts = match.scores[0] + match.scores[1]; won = ts >= d.coopGoal;
     title = won ? '🏆 ¡Meta en equipo lograda!' : '🧡 ¡Gran trabajo juntos!';
     cw.classList.remove('hidden'); cw.innerHTML = renderLocalCol(0, false) + renderLocalCol(1, false);
+  } else if (d.table) {
+    const best = Math.max(...match.scores);
+    const ranking = match.names.map((_, i) => i).sort((a, b) => match.scores[b] - match.scores[a]);
+    const winners = ranking.filter(i => match.scores[i] === best);
+    won = winners.length === 1 && winners[0] === 0;
+    title = (winners.length === 1 ? '🏆 Gana ' : '🤝 Empate · ') + winners.map(i => match.names[i]).join(' y ');
+    sub = `Mejor puntuación · XP para ${match.names[0]}`;
+    cw.classList.remove('hidden');
+    cw.innerHTML = ranking.map(i => renderLocalCol(i, match.scores[i] === best)).join('');
   } else if (d.twoPlayer) {
     won = match.scores[0] >= match.scores[1];
     title = match.scores[0] === match.scores[1] ? '🤝 ¡Empate en la mesa!' : `🏆 ¡Gana ${match.scores[0] > match.scores[1] ? match.names[0] : match.names[1]}!`;
@@ -1378,8 +1453,11 @@ function finishMatch() {
   if (won) launchConfetti();
 
   $('resTitle').textContent = title; $('resSub').textContent = sub;
-  $('resScore').textContent = String(d.coop ? match.scores[0] + match.scores[1] : match.scores[0]);
-  $('resAcc').textContent = `${acc}%`; $('resReward').textContent = `+${rw.xpGain} XP · +${rw.starsGain}⭐`;
+  const leader = d.table ? match.scores.indexOf(Math.max(...match.scores)) : 0;
+  const stats = match.pStats[leader];
+  const leaderAcc = Math.round(100 * stats.correct / (stats.answers || 1));
+  $('resScore').textContent = String(d.coop ? match.scores[0] + match.scores[1] : match.scores[leader]);
+  $('resAcc').textContent = `${d.table ? leaderAcc : acc}%`; $('resReward').textContent = `+${rw.xpGain} XP · +${rw.starsGain}⭐`;
   const ul = $('resUnlocks'); ul.innerHTML = '';
   if (rw.leveledUp) ul.innerHTML += `<span class="badge badge-honey">⬆️ Nivel ${state.level} · ${escHtml(getRankTitle(state.level))}</span>`;
   if (masteryBonus) ul.innerHTML += `<span class="badge badge-honey">🎯 Bono maestría +150 XP</span>`;
@@ -1391,11 +1469,11 @@ function finishMatch() {
   if (rsWrap) {
     if (!resStage) resStage = new CozyStage(rsWrap);
     resStage.setArena(resolveMatchArena(d));
-    const leftId = d.twoPlayer && match.scores[1] > match.scores[0] ? match.chibis[1] : match.chibis[0];
-    resStage.setCharacters(leftId, match.chibis[1], match.isDual, state.equipped.accessory || 'none', 'none');
-    resStage.trigger(won ? 'victory' : 'defeat', 'left');
-    resStage.say(getCharacterQuip(leftId, won ? 'victory' : 'wrong'), 'left', 2200);
-    if (match.isDual) resStage.trigger(d.twoPlayer && match.scores[1] >= match.scores[0] ? 'victory' : 'defeat', 'right');
+    const leftId = d.table ? match.chibis[leader] : d.twoPlayer && match.scores[1] > match.scores[0] ? match.chibis[1] : match.chibis[0];
+    resStage.setCharacters(leftId, match.chibis[1], match.isDual && !d.table, state.equipped.accessory || 'none', 'none');
+    resStage.trigger(d.table || won ? 'victory' : 'defeat', 'left');
+    resStage.say(getCharacterQuip(leftId, d.table || won ? 'victory' : 'wrong'), 'left', 2200);
+    if (match.isDual && !d.table) resStage.trigger(d.twoPlayer && match.scores[1] >= match.scores[0] ? 'victory' : 'defeat', 'right');
   }
   showResultsScreen();
 }
@@ -1556,6 +1634,7 @@ function copyText(text, btn, okLabel) {
 
 // --- EVENTOS ---
 function wireEvents() {
+  $('tableSize').onchange = updateStartSummary;
   $('btnStartGame').onclick = () => startMode(selectedModeId);
   $('btnOpenCharSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('charSheet'); };
   $('btnOpenMenuSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('menuSheet'); };
@@ -1668,7 +1747,7 @@ function wireEvents() {
     audio.unlock(); audio.play('click');
     onlineSession = {
       config: {
-        code: generateRoomId(),
+        edition: 11, code: generateRoomId(),
         rounds: Number($('selOnRounds').value) || 10,
         format: $('selOnFormat')?.value || 'classic',
         cat: $('selOnCat').value || '',
@@ -1698,7 +1777,7 @@ function wireEvents() {
     if (!match) return;
     const p0 = match.pStats[0];
     const cfg = match.onlineConfig || {
-      code: generateRoomId(),
+      edition: 11, code: generateRoomId(),
       rounds: Math.min(20, Math.max(4, match.questions.length || 10)),
       format: ['classic', 'mix', 'vf', 'emojis'].includes(match.format) ? match.format : 'classic',
       cat: match.cat || '',
@@ -1713,7 +1792,7 @@ function wireEvents() {
     shareOrCopy(`¿Superas mis ${myRes.score} pts en Chispazo? ${url}`, 'Reto Chispazo', $('btnChallengeFriend'), '✅ ¡Reto copiado!');
   });
 
-  $('btnHandoffReady').onclick = () => { $('handoffOverlay').classList.add('hidden'); renderCurrentStep(); };
+  $('btnHandoffReady').onclick = () => { $('viewGame').inert = false; $('handoffOverlay').classList.add('hidden'); renderCurrentStep(); };
   $('btnPlayMelody').onclick = () => { if (match?.cur?.notes) audio.playMelodySeq(match.cur.notes); };
   $('btnApproxSubmit').onclick = () => submitApprox(false);
   document.querySelectorAll('[data-bet]').forEach((b) => { b.onclick = () => { if (match?.def.type === 'auction') { const v = b.getAttribute('data-bet'); match.currentBet = v === 'double' ? 'double' : Number(v); audio.play('click'); renderCurrentStep(); } }; });
@@ -1742,6 +1821,7 @@ function wireEvents() {
   $('btnResMenu').onclick = () => showHomeView();
   $('btnShare').onclick = () => {
     if (lastOnlineResultUrl) shareOrCopy(lastOnlineResultUrl, 'Chispazo', $('btnShare'), '✅ ¡Copiado!');
+    else if (match?.def.table) shareOrCopy(`Chispazo · ${$('resTitle').textContent} · ${Math.max(...match.scores)} pts`, 'Chispazo', $('btnShare'), '✅ ¡Copiado!');
     else shareOrCopy(`Chispazo: ${match ? match.scores[0] : 0} pts en ${location.href}`, 'Chispazo', $('btnShare'), '✅ ¡Copiado!');
   };
 
@@ -1767,7 +1847,7 @@ function wireEvents() {
     const ansLabel = match.cur?.opts?.[match.cur.ans] || '—';
     $('msgBar').textContent = `⏭️ Era: ${ansLabel}`;
     announceSR($('msgBar').textContent);
-    match.i += 1; if (match.def.twoPlayer) match.turn = 1 - match.turn;
+    match.i += 1; if (match.def.twoPlayer) match.turn = (match.turn + 1) % match.names.length;
     updateHud();
     scheduleNext(() => (match.def.handoff ? promptHandoff() : renderCurrentStep()), 900, false);
   };
