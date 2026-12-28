@@ -1,13 +1,26 @@
 /**
- * Cloudflare Pages Function opcional para salas en tiempo real (/api/rooms).
- * Si existe el binding KV `DUELO_ROOMS`, habilita salas con TTL de 30 minutos
- * y validación en servidor. Si no existe, responde de forma transparente con
- * `{ realtimeAvailable: false, mode: 'async-code' }` para que el cliente use
- * el modo de duelo determinista por código/enlace sin simular tiempo real.
+ * Cloudflare Pages Function para «Sala con amigos» en tiempo real (/api/rooms).
+ * Soporta de 2 a 8 jugadores simultáneos usando el binding KV gratuito `DUELO_ROOMS`.
+ *
+ * Diseño sin condiciones de carrera en KV:
+ * - `room:${code}:meta`: configuración, fase, reloj autoritativo, hostId y playerIds[].
+ * - `room:${code}:p:${playerId}`: estado y respuestas individuales de cada jugador.
+ * Cada jugador escribe únicamente su propia clave, evitando colisiones cuando 2–8
+ * jugadores responden al mismo tiempo. Las lecturas (GET/state) no escriben en KV
+ * salvo cuando ocurre una transición real de fase (playing -> reveal -> playing/finished).
+ *
+ * Si no existe `env.DUELO_ROOMS`, responde con `{ realtimeAvailable: false, mode: 'async-code' }`
+ * para que el cliente use el duelo determinista por enlace `?sala=...`.
  */
 
-const ROOM_TTL_SECONDS = 1800; // 30 minutos
+const ROOM_TTL_SECONDS = 3600; // 60 minutos
+const MAX_PLAYERS = 8;
+const MIN_PLAYERS = 2;
+const REVEAL_MS = 4500;
+const ANSWER_GRACE_MS = 1500;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ALLOWED_FORMATS = new Set(['classic', 'mix', 'vf', 'emojis']);
+const ALLOWED_DIFFS = new Set(['progresiva', 'facil', 'media', 'dificil']);
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -29,14 +42,260 @@ function makeCode(len = 5) {
   return out;
 }
 
-function makeToken() {
-  const bytes = new Uint8Array(12);
+function makeToken(byteLen = 12) {
+  const bytes = new Uint8Array(byteLen);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function normalizeCode(raw) {
-  return String(raw || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+function makePlayerId() {
+  return `p_${makeToken(6)}`;
+}
+
+export function normalizeCode(raw) {
+  const clean = String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 12);
+  if (!clean) return '';
+  if (/^[A-Z0-9]{5}$/.test(clean)) return `CHP-${clean}`;
+  return clean;
+}
+
+function cleanName(raw, fallback) {
+  const s = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 18);
+  return s || fallback;
+}
+
+function cleanChibi(raw, fallback = 'nova') {
+  const s = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 16);
+  return s || fallback;
+}
+
+function clamp(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function freshLifelines() {
+  return { f: false, p: false, s: false };
+}
+
+function makePlayerRecord({ id, token, name, chibi, now, matchNum }) {
+  return {
+    id,
+    token,
+    name,
+    chibi,
+    joinedAt: now,
+    left: false,
+    matchNum,
+    score: 0,
+    correct: 0,
+    wrong: 0,
+    streak: 0,
+    maxStreak: 0,
+    totalTimeMs: 0,
+    lifelines: freshLifelines(),
+    extraTimeQ: -1,
+    answers: {},
+  };
+}
+
+function resetPlayerForRematch(player, matchNum) {
+  player.matchNum = matchNum;
+  player.score = 0;
+  player.correct = 0;
+  player.wrong = 0;
+  player.streak = 0;
+  player.maxStreak = 0;
+  player.totalTimeMs = 0;
+  player.lifelines = freshLifelines();
+  player.extraTimeQ = -1;
+  player.answers = {};
+}
+
+function metaKey(code) {
+  return `room:${code}:meta`;
+}
+
+function playerKey(code, playerId) {
+  return `room:${code}:p:${playerId}`;
+}
+
+async function readJson(kv, key) {
+  const raw = await kv.get(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function writeJson(kv, key, value) {
+  await kv.put(key, JSON.stringify(value), { expirationTtl: ROOM_TTL_SECONDS });
+}
+
+async function loadRoom(kv, code) {
+  const meta = await readJson(kv, metaKey(code));
+  if (!meta) return null;
+  const ids = new Set(Array.isArray(meta.playerIds) ? meta.playerIds : []);
+  if (typeof kv.list === 'function') {
+    const listed = await kv.list({ prefix: `room:${code}:p:` });
+    for (const entry of listed?.keys || []) {
+      const prefix = `room:${code}:p:`;
+      if (entry.name.startsWith(prefix)) {
+        ids.add(entry.name.slice(prefix.length));
+      }
+    }
+  }
+  const records = await Promise.all(
+    Array.from(ids).map((pid) => readJson(kv, playerKey(code, pid)))
+  );
+  const players = records
+    .filter((p) => p && typeof p.id === 'string' && typeof p.token === 'string')
+    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  return { meta, players };
+}
+
+function getEffectiveQuestionEnd(meta, activePlayers) {
+  const qKey = String(meta.qIndex);
+  const hasActiveExtraTime = activePlayers.some(
+    (p) => p.extraTimeQ === meta.qIndex && !p.answers?.[qKey]
+  );
+  return meta.qStartedAt + meta.qDurationMs + (hasActiveExtraTime ? 5000 : 0);
+}
+
+function ensureHost(meta, players) {
+  const active = players.filter((p) => !p.left);
+  if (!active.length) return false;
+  if (!active.some((p) => p.id === meta.hostId)) {
+    meta.hostId = active[0].id;
+    return true;
+  }
+  return false;
+}
+
+function syncRoomPhase(meta, players, now) {
+  let dirty = ensureHost(meta, players);
+  const active = players.filter((p) => !p.left);
+
+  if (meta.status === 'playing') {
+    if (!active.length) {
+      meta.status = 'finished';
+      meta.revealUntil = null;
+      meta.updatedAt = now;
+      return true;
+    }
+    const qKey = String(meta.qIndex);
+    const allAnswered = active.every((p) => Boolean(p.answers && p.answers[qKey]));
+    const endsAt = getEffectiveQuestionEnd(meta, active);
+    if (allAnswered || now >= endsAt) {
+      meta.status = 'reveal';
+      meta.revealUntil = now + REVEAL_MS;
+      meta.updatedAt = now;
+      dirty = true;
+    }
+  } else if (meta.status === 'reveal') {
+    if (!meta.revealUntil || now >= meta.revealUntil) {
+      if (meta.qIndex + 1 >= meta.config.rounds) {
+        meta.status = 'finished';
+        meta.revealUntil = null;
+      } else {
+        meta.status = 'playing';
+        meta.qIndex += 1;
+        meta.qStartedAt = now;
+        meta.revealUntil = null;
+      }
+      meta.updatedAt = now;
+      dirty = true;
+    }
+  }
+
+  return dirty;
+}
+
+function sanitizeRoom(meta, players, viewerToken) {
+  const viewer = viewerToken ? players.find((p) => p.token === viewerToken) : null;
+  const active = players.filter((p) => !p.left);
+  const qKey = String(meta.qIndex || 0);
+  const showAnswers = meta.status === 'reveal' || meta.status === 'finished';
+
+  const mapped = players.map((p) => {
+    const ansObj = p.answers && p.answers[qKey] ? p.answers[qKey] : null;
+    const isSelf = Boolean(viewer && p.id === viewer.id);
+    const totalAns = (p.correct || 0) + (p.wrong || 0);
+    return {
+      id: p.id,
+      name: p.name,
+      chibi: p.chibi,
+      isHost: p.id === meta.hostId,
+      isSelf,
+      left: Boolean(p.left),
+      joinedAt: p.joinedAt || 0,
+      score: p.score || 0,
+      correct: p.correct || 0,
+      wrong: p.wrong || 0,
+      streak: p.streak || 0,
+      maxStreak: p.maxStreak || 0,
+      avgTimeMs: totalAns > 0 ? Math.round((p.totalTimeMs || 0) / totalAns) : 0,
+      answeredCurrent: Boolean(ansObj),
+      extraTimeOnCurrent: p.extraTimeQ === meta.qIndex,
+      lastAnswer:
+        ansObj && (showAnswers || isSelf)
+          ? {
+              choice: ansObj.choice,
+              correct: Boolean(ansObj.correct),
+              points: ansObj.points || 0,
+              timeMs: ansObj.timeMs || 0,
+              skipped: Boolean(ansObj.skipped),
+            }
+          : null,
+      lifelines: isSelf ? { ...(p.lifelines || freshLifelines()) } : undefined,
+    };
+  });
+
+  if (meta.status === 'lobby') {
+    mapped.sort((a, b) => a.joinedAt - b.joinedAt);
+  } else {
+    mapped.sort((a, b) => {
+      if (a.left !== b.left) return a.left ? 1 : -1;
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.correct !== a.correct) return b.correct - a.correct;
+      return a.joinedAt - b.joinedAt;
+    });
+  }
+
+  return {
+    code: meta.code,
+    status: meta.status,
+    matchNum: meta.matchNum || 1,
+    hostId: meta.hostId,
+    meId: viewer ? viewer.id : null,
+    isHost: Boolean(viewer && viewer.id === meta.hostId),
+    maxPlayers: MAX_PLAYERS,
+    activeCount: active.length,
+    config: meta.config,
+    qIndex: meta.qIndex || 0,
+    qStartedAt: meta.qStartedAt || null,
+    qDurationMs: meta.qDurationMs || 15000,
+    revealUntil: meta.revealUntil || null,
+    updatedAt: meta.updatedAt || meta.createdAt,
+    me: viewer
+      ? {
+          id: viewer.id,
+          name: viewer.name,
+          chibi: viewer.chibi,
+          left: Boolean(viewer.left),
+          score: viewer.score || 0,
+          lifelines: { ...(viewer.lifelines || freshLifelines()) },
+          extraTimeQ: viewer.extraTimeQ ?? -1,
+          answeredCurrent: Boolean(viewer.answers && viewer.answers[qKey]),
+          currentAnswer: viewer.answers?.[qKey] || null,
+        }
+      : null,
+    players: mapped,
+  };
 }
 
 export async function onRequest(context) {
@@ -53,6 +312,7 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
+  const now = Date.now();
 
   if (request.method === 'GET') {
     const code = normalizeCode(url.searchParams.get('code'));
@@ -61,15 +321,22 @@ export async function onRequest(context) {
         ok: true,
         realtimeAvailable: true,
         mode: 'realtime-kv',
+        maxPlayers: MAX_PLAYERS,
+        serverNow: now,
       });
     }
-    const raw = await kv.get(`room:${code}`);
-    if (!raw) return json({ ok: false, error: 'Sala no encontrada o expirada.' }, 404);
-    const room = JSON.parse(raw);
+    const token = String(url.searchParams.get('token') || '');
+    const loaded = await loadRoom(kv, code);
+    if (!loaded) return json({ ok: false, error: 'Sala no encontrada o expirada.' }, 404);
+    const { meta, players } = loaded;
+    if (syncRoomPhase(meta, players, now)) {
+      await writeJson(kv, metaKey(code), meta);
+    }
     return json({
       ok: true,
       realtimeAvailable: true,
-      room: sanitizeRoom(room),
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
     });
   }
 
@@ -87,149 +354,400 @@ export async function onRequest(context) {
   const action = body && body.action;
 
   if (action === 'create') {
-    const code = makeCode();
+    let code = makeCode();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const existing = await kv.get(metaKey(code));
+      if (!existing) break;
+      code = makeCode();
+    }
+    const hostId = makePlayerId();
     const token = makeToken();
-    const now = Date.now();
-    const room = {
+    const rounds = clamp(Number(body.rounds) || 10, 4, 20);
+    const timeSec = clamp(Number(body.timeSec) || 15, 10, 30);
+    const format = ALLOWED_FORMATS.has(body.format) ? body.format : 'classic';
+    const diff = ALLOWED_DIFFS.has(body.diff) ? body.diff : 'progresiva';
+    const seed = Number(body.seed) >>> 0 || Math.floor(Math.random() * 0xffffffff);
+
+    const meta = {
       code,
       createdAt: now,
       updatedAt: now,
-      status: 'waiting',
+      status: 'lobby',
+      matchNum: 1,
+      hostId,
+      playerIds: [hostId],
+      qIndex: 0,
+      qStartedAt: null,
+      qDurationMs: timeSec * 1000,
+      revealUntil: null,
       config: {
-        rounds: Math.max(4, Math.min(20, Number(body.rounds) || 10)),
-        cat: String(body.cat || ''),
-        diff: String(body.diff || 'progresiva'),
-        format: String(body.format || 'classic'),
-        seed: Number(body.seed) || Math.floor(Math.random() * 0xffffffff),
+        edition: 11,
+        rounds,
+        cat: String(body.cat || '').slice(0, 40),
+        diff,
+        format,
+        timeSec,
+        seed,
       },
-      players: [
-        {
-          slot: 0,
-          token,
-          name: String(body.name || 'Jugador 1').slice(0, 18),
-          chibi: String(body.chibi || 'nova').slice(0, 16),
-          ready: true,
-          score: 0,
-          correct: 0,
-          wrong: 0,
-          answered: 0,
-          finished: false,
-        },
-      ],
     };
-    await kv.put(`room:${code}`, JSON.stringify(room), { expirationTtl: ROOM_TTL_SECONDS });
-    return json({ ok: true, code, token, slot: 0, room: sanitizeRoom(room) });
+    const host = makePlayerRecord({
+      id: hostId,
+      token,
+      name: cleanName(body.name, 'Anfitrión'),
+      chibi: cleanChibi(body.chibi, 'nova'),
+      now,
+      matchNum: 1,
+    });
+
+    await Promise.all([
+      writeJson(kv, metaKey(code), meta),
+      writeJson(kv, playerKey(code, hostId), host),
+    ]);
+
+    return json({
+      ok: true,
+      realtimeAvailable: true,
+      code,
+      token,
+      playerId: hostId,
+      serverNow: now,
+      room: sanitizeRoom(meta, [host], token),
+    });
   }
 
   const code = normalizeCode(body && body.code);
   if (!code) return json({ ok: false, error: 'Falta el código de sala.' }, 400);
-  const raw = await kv.get(`room:${code}`);
-  if (!raw) return json({ ok: false, error: 'Sala no encontrada o expirada.' }, 404);
-  const room = JSON.parse(raw);
+
+  const loaded = await loadRoom(kv, code);
+  if (!loaded) return json({ ok: false, error: 'Sala no encontrada o expirada.' }, 404);
+  const { meta, players } = loaded;
 
   if (action === 'join') {
     const existingToken = String(body.token || '');
-    const existing = room.players.find((p) => existingToken && p.token === existingToken);
+    const existing = existingToken
+      ? players.find((p) => p.token === existingToken)
+      : null;
+
     if (existing) {
-      return json({ ok: true, code, token: existing.token, slot: existing.slot, room: sanitizeRoom(room) });
+      let playerChanged = false;
+      if (existing.left) {
+        existing.left = false;
+        playerChanged = true;
+      }
+      if (meta.status === 'lobby') {
+        const nextName = body.name ? cleanName(body.name, existing.name) : existing.name;
+        const nextChibi = body.chibi ? cleanChibi(body.chibi, existing.chibi) : existing.chibi;
+        if (nextName !== existing.name || nextChibi !== existing.chibi) {
+          existing.name = nextName;
+          existing.chibi = nextChibi;
+          playerChanged = true;
+        }
+      }
+      if (playerChanged) {
+        await writeJson(kv, playerKey(code, existing.id), existing);
+      }
+      const metaDirty = syncRoomPhase(meta, players, now);
+      if (metaDirty) {
+        await writeJson(kv, metaKey(code), meta);
+      }
+      return json({
+        ok: true,
+        reconnected: true,
+        code,
+        token: existing.token,
+        playerId: existing.id,
+        serverNow: now,
+        room: sanitizeRoom(meta, players, existing.token),
+      });
     }
-    if (room.players.length >= 2) {
-      return json({ ok: false, error: 'La sala ya está llena.' }, 409);
+
+    if (meta.status !== 'lobby') {
+      return json({ ok: false, error: 'La partida ya comenzó. Espera la revancha o crea otra sala.' }, 409);
     }
+
+    const activePlayers = players.filter((p) => !p.left);
+    if (activePlayers.length >= MAX_PLAYERS) {
+      return json({ ok: false, error: `La sala ya está llena (máximo ${MAX_PLAYERS} jugadores).` }, 409);
+    }
+
+    const playerId = makePlayerId();
     const token = makeToken();
-    room.players.push({
-      slot: 1,
+    const nextNum = activePlayers.length + 1;
+    const newcomer = makePlayerRecord({
+      id: playerId,
       token,
-      name: String(body.name || 'Jugador 2').slice(0, 18),
-      chibi: String(body.chibi || 'kaito').slice(0, 16),
-      ready: false,
-      score: 0,
-      correct: 0,
-      wrong: 0,
-      answered: 0,
-      finished: false,
+      name: cleanName(body.name, `Jugador ${nextNum}`),
+      chibi: cleanChibi(body.chibi, 'kaito'),
+      now,
+      matchNum: meta.matchNum || 1,
     });
-    room.updatedAt = Date.now();
-    await kv.put(`room:${code}`, JSON.stringify(room), { expirationTtl: ROOM_TTL_SECONDS });
-    return json({ ok: true, code, token, slot: 1, room: sanitizeRoom(room) });
+
+    if (!Array.isArray(meta.playerIds)) meta.playerIds = [];
+    meta.playerIds.push(playerId);
+    meta.updatedAt = now;
+    players.push(newcomer);
+
+    await Promise.all([
+      writeJson(kv, playerKey(code, playerId), newcomer),
+      writeJson(kv, metaKey(code), meta),
+    ]);
+
+    return json({
+      ok: true,
+      reconnected: false,
+      code,
+      token,
+      playerId,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
   }
 
-  const player = room.players.find((p) => p.token === String(body.token || ''));
+  const token = String(body.token || '');
+  const player = players.find((p) => p.token === token);
   if (!player) return json({ ok: false, error: 'Token de jugador inválido.' }, 403);
 
-  if (action === 'ready') {
-    player.ready = Boolean(body.ready !== false);
-    if (room.players.length === 2 && room.players.every((p) => p.ready)) {
-      room.status = 'playing';
-      room.startedAt = Date.now();
+  if (action === 'state') {
+    if (syncRoomPhase(meta, players, now)) {
+      await writeJson(kv, metaKey(code), meta);
     }
-    room.updatedAt = Date.now();
-    await kv.put(`room:${code}`, JSON.stringify(room), { expirationTtl: ROOM_TTL_SECONDS });
-    return json({ ok: true, room: sanitizeRoom(room) });
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'updateProfile') {
+    if (meta.status !== 'lobby') {
+      return json({ ok: false, error: 'Solo puedes cambiar perfil en el lobby.' }, 409);
+    }
+    player.name = cleanName(body.name, player.name);
+    player.chibi = cleanChibi(body.chibi, player.chibi);
+    await writeJson(kv, playerKey(code, player.id), player);
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'start') {
+    ensureHost(meta, players);
+    if (meta.hostId !== player.id) {
+      return json({ ok: false, error: 'Solo el anfitrión puede iniciar la partida.' }, 403);
+    }
+    if (meta.status !== 'lobby') {
+      return json({ ok: true, serverNow: now, room: sanitizeRoom(meta, players, token) });
+    }
+    const activePlayers = players.filter((p) => !p.left);
+    if (activePlayers.length < MIN_PLAYERS) {
+      return json({ ok: false, error: `Se necesitan al menos ${MIN_PLAYERS} jugadores para empezar.` }, 400);
+    }
+    meta.status = 'playing';
+    meta.qIndex = 0;
+    meta.qStartedAt = now;
+    meta.revealUntil = null;
+    meta.updatedAt = now;
+    await writeJson(kv, metaKey(code), meta);
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'lifeline') {
+    if (syncRoomPhase(meta, players, now)) {
+      await writeJson(kv, metaKey(code), meta);
+    }
+    if (meta.status !== 'playing') {
+      return json({ ok: false, error: 'La pregunta ya terminó.' }, 409);
+    }
+    const type = body.type;
+    if (type !== 'f' && type !== 'p') {
+      return json({ ok: false, error: 'Comodín inválido.' }, 400);
+    }
+    if (!player.lifelines) player.lifelines = freshLifelines();
+    if (player.lifelines[type]) {
+      return json({ ok: false, error: 'Ya usaste ese comodín.' }, 409);
+    }
+    player.lifelines[type] = true;
+    if (type === 'p') {
+      player.extraTimeQ = meta.qIndex;
+    }
+    await writeJson(kv, playerKey(code, player.id), player);
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
   }
 
   if (action === 'answer') {
-    const delta = Math.max(0, Math.min(600, Math.round(Number(body.points) || 0)));
-    const isCorrect = Boolean(body.correct);
-    player.answered = Math.min(room.config.rounds, player.answered + 1);
-    if (isCorrect) {
-      player.correct += 1;
-      player.score += delta;
+    const reqQIndex =
+      typeof body.qIndex === 'number' && Number.isFinite(body.qIndex)
+        ? Math.floor(body.qIndex)
+        : meta.qIndex;
+    const qKey = String(meta.qIndex);
+
+    if (reqQIndex !== meta.qIndex) {
+      if (syncRoomPhase(meta, players, now)) {
+        await writeJson(kv, metaKey(code), meta);
+      }
+      return json({ ok: true, stale: true, serverNow: now, room: sanitizeRoom(meta, players, token) });
+    }
+
+    if (!player.answers) player.answers = {};
+    if (player.answers[qKey]) {
+      if (syncRoomPhase(meta, players, now)) {
+        await writeJson(kv, metaKey(code), meta);
+      }
+      return json({ ok: true, duplicate: true, serverNow: now, room: sanitizeRoom(meta, players, token) });
+    }
+
+    const activePlayers = players.filter((p) => !p.left);
+    const endsAt = getEffectiveQuestionEnd(meta, activePlayers);
+    const withinGrace = meta.status === 'playing' || (meta.status === 'reveal' && now <= endsAt + ANSWER_GRACE_MS);
+    if (!withinGrace) {
+      return json({ ok: false, error: 'Tiempo agotado para esta pregunta.' }, 409);
+    }
+
+    const allowedMs = meta.qDurationMs + (player.extraTimeQ === meta.qIndex ? 5000 : 0);
+    const serverElapsedMs = meta.qStartedAt ? Math.max(150, now - meta.qStartedAt) : allowedMs;
+    const clientElapsedMs = Number.isFinite(Number(body.timeMs)) ? Number(body.timeMs) : serverElapsedMs;
+    const timeMs = clamp(Math.round(Math.min(Math.max(clientElapsedMs, 150), serverElapsedMs + 1000)), 150, allowedMs);
+
+    if (body.skipped) {
+      if (!player.lifelines) player.lifelines = freshLifelines();
+      if (player.lifelines.s) {
+        return json({ ok: false, error: 'Ya usaste Saltar.' }, 409);
+      }
+      player.lifelines.s = true;
+      player.answers[qKey] = {
+        choice: -1,
+        correct: false,
+        points: 0,
+        timeMs,
+        skipped: true,
+        at: now,
+      };
     } else {
-      player.wrong += 1;
+      const isCorrect = Boolean(body.correct);
+      const choice = Number.isFinite(Number(body.choice)) ? Math.floor(Number(body.choice)) : -1;
+      let points = 0;
+      player.totalTimeMs = (player.totalTimeMs || 0) + timeMs;
+      if (isCorrect) {
+        player.correct = (player.correct || 0) + 1;
+        player.streak = (player.streak || 0) + 1;
+        player.maxStreak = Math.max(player.maxStreak || 0, player.streak);
+        const remSec = Math.max(0, (allowedMs - timeMs) / 1000);
+        const mult = player.streak >= 3 ? 1.5 : 1;
+        points = Math.round((100 + remSec * 9 + Math.min(60, player.streak * 6)) * mult);
+        player.score = (player.score || 0) + points;
+      } else {
+        player.wrong = (player.wrong || 0) + 1;
+        player.streak = 0;
+      }
+      player.answers[qKey] = {
+        choice,
+        correct: isCorrect,
+        points,
+        timeMs,
+        skipped: false,
+        at: now,
+      };
     }
-    if (player.answered >= room.config.rounds) {
-      player.finished = true;
+
+    await writeJson(kv, playerKey(code, player.id), player);
+
+    if (syncRoomPhase(meta, players, now)) {
+      await writeJson(kv, metaKey(code), meta);
     }
-    if (room.players.length === 2 && room.players.every((p) => p.finished)) {
-      room.status = 'finished';
+
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'advance') {
+    ensureHost(meta, players);
+    if (meta.hostId !== player.id) {
+      return json({ ok: false, error: 'Solo el anfitrión puede avanzar.' }, 403);
     }
-    room.updatedAt = Date.now();
-    await kv.put(`room:${code}`, JSON.stringify(room), { expirationTtl: ROOM_TTL_SECONDS });
-    return json({ ok: true, room: sanitizeRoom(room) });
+    syncRoomPhase(meta, players, now);
+    if (meta.status === 'reveal') {
+      if (meta.qIndex + 1 >= meta.config.rounds) {
+        meta.status = 'finished';
+        meta.revealUntil = null;
+      } else {
+        meta.status = 'playing';
+        meta.qIndex += 1;
+        meta.qStartedAt = now;
+        meta.revealUntil = null;
+      }
+      meta.updatedAt = now;
+      await writeJson(kv, metaKey(code), meta);
+    }
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
+  }
+
+  if (action === 'leave') {
+    player.left = true;
+    await writeJson(kv, playerKey(code, player.id), player);
+    const metaDirty = syncRoomPhase(meta, players, now);
+    if (metaDirty) {
+      await writeJson(kv, metaKey(code), meta);
+    }
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, players, token),
+    });
   }
 
   if (action === 'rematch') {
-    room.status = 'playing';
-    room.startedAt = Date.now();
-    room.config.seed = Math.floor(Math.random() * 0xffffffff);
-    room.players.forEach((p) => {
-      p.score = 0;
-      p.correct = 0;
-      p.wrong = 0;
-      p.answered = 0;
-      p.finished = false;
-      p.ready = true;
-    });
-    room.updatedAt = Date.now();
-    await kv.put(`room:${code}`, JSON.stringify(room), { expirationTtl: ROOM_TTL_SECONDS });
-    return json({ ok: true, room: sanitizeRoom(room) });
-  }
+    ensureHost(meta, players);
+    if (meta.hostId !== player.id) {
+      return json({ ok: false, error: 'Solo el anfitrión puede iniciar la revancha.' }, 403);
+    }
+    if (meta.status !== 'finished') {
+      return json({ ok: false, error: 'La partida actual aún no termina.' }, 409);
+    }
+    const activePlayers = players.filter((p) => !p.left);
+    if (activePlayers.length < MIN_PLAYERS) {
+      return json({ ok: false, error: `Se necesitan al menos ${MIN_PLAYERS} jugadores activos para la revancha.` }, 400);
+    }
 
-  if (action === 'state') {
-    return json({ ok: true, room: sanitizeRoom(room) });
+    const nextMatchNum = (meta.matchNum || 1) + 1;
+    meta.matchNum = nextMatchNum;
+    meta.config.seed = Math.floor(Math.random() * 0xffffffff);
+    meta.playerIds = activePlayers.map((p) => p.id);
+    meta.status = 'playing';
+    meta.qIndex = 0;
+    meta.qStartedAt = now;
+    meta.revealUntil = null;
+    meta.updatedAt = now;
+
+    const writes = [writeJson(kv, metaKey(code), meta)];
+    activePlayers.forEach((p) => {
+      resetPlayerForRematch(p, nextMatchNum);
+      writes.push(writeJson(kv, playerKey(code, p.id), p));
+    });
+    await Promise.all(writes);
+
+    return json({
+      ok: true,
+      serverNow: now,
+      room: sanitizeRoom(meta, activePlayers, token),
+    });
   }
 
   return json({ ok: false, error: 'Acción desconocida.' }, 400);
-}
-
-function sanitizeRoom(room) {
-  return {
-    code: room.code,
-    status: room.status,
-    config: room.config,
-    startedAt: room.startedAt || null,
-    updatedAt: room.updatedAt,
-    players: room.players.map((p) => ({
-      slot: p.slot,
-      name: p.name,
-      chibi: p.chibi,
-      ready: p.ready,
-      score: p.score,
-      correct: p.correct,
-      wrong: p.wrong,
-      answered: p.answered,
-      finished: p.finished,
-    })),
-  };
 }

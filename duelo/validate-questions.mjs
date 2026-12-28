@@ -1,4 +1,4 @@
-// Validador automático del banco de preguntas Chispazo v11.0.0
+// Validador automático del banco de preguntas Chispazo v11.1.0
 import {
   BASTA_CATEGORIES,
   BASTA_ITEMS,
@@ -88,7 +88,7 @@ if (BASTA_ITEMS.length < 45) errors.push(`BASTA_ITEMS insuficiente: ${BASTA_ITEM
 
 const totalPlayable = QUESTIONS.length + V6_VF.length + V6_EMOJIS.length + V6_APPROX.length + V6_MELODY.length + BASTA_ITEMS.length;
 
-console.log('=== VALIDACIÓN BANCO CHISPAZO v11.0.0 ===');
+console.log('=== VALIDACIÓN BANCO CHISPAZO v11.1.0 ===');
 console.log(`Opción múltiple (QUESTIONS): ${QUESTIONS.length}`);
 console.log(`V/F: ${V6_VF.length} · Emojis: ${V6_EMOJIS.length} · Aproximación: ${V6_APPROX.length} · Melodías: ${V6_MELODY.length}`);
 console.log(`Ahorcado: ${HANGMAN_WORDS.length} palabras · Papa Caliente: ${HOT_POTATO_PROMPTS.length} prompts · Basta: ${BASTA_CATEGORIES.length} cat / ${BASTA_ITEMS.length} retos`);

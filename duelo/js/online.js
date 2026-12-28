@@ -140,3 +140,110 @@ export function parseRoomInput(rawInput) {
   const cleanToken = txt.replace(/^sala=/i, '').trim();
   return { config: decodeRoomConfig(cleanToken), rivalResult: null };
 }
+
+// ============================================================
+// SALAS EN TIEMPO REAL (2 A 8 JUGADORES) VÍA /api/rooms
+// ============================================================
+
+const LIVE_SESSION_KEY = 'chispazo_live_room_v1';
+const LIVE_SESSION_TTL_MS = 45 * 60 * 1000;
+
+export function normalizeLiveCode(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return null;
+  if (txt.includes('?')) {
+    try {
+      const u = new URL(txt.startsWith('http') ? txt : `https://duelo.cassielrom.com/${txt.replace(/^\/+/, '')}`);
+      const roomParam = u.searchParams.get('room');
+      if (roomParam) return normalizeLiveCode(roomParam);
+    } catch {
+      // continuar
+    }
+  }
+  const clean = txt.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  if (/^CHP-[A-Z0-9]{5}$/.test(clean)) return clean;
+  if (/^[A-Z0-9]{5}$/.test(clean)) return `CHP-${clean}`;
+  return null;
+}
+
+export function buildLiveRoomUrl(code) {
+  const base = location.origin + location.pathname;
+  return `${base}?room=${encodeURIComponent(code)}`;
+}
+
+export function parseLiveRoomFromSearch(search) {
+  const params = new URLSearchParams(search || '');
+  const raw = params.get('room');
+  if (!raw) return null;
+  return normalizeLiveCode(raw);
+}
+
+export function saveLiveSession(sess) {
+  try {
+    if (!sess || !sess.code || !sess.token) return;
+    localStorage.setItem(
+      LIVE_SESSION_KEY,
+      JSON.stringify({
+        code: sess.code,
+        token: sess.token,
+        playerId: sess.playerId || '',
+        savedAt: Date.now(),
+      })
+    );
+  } catch {
+    // ignorar si storage no disponible
+  }
+}
+
+export function loadLiveSession() {
+  try {
+    const raw = localStorage.getItem(LIVE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.code || !parsed.token) return null;
+    if (Date.now() - (Number(parsed.savedAt) || 0) > LIVE_SESSION_TTL_MS) {
+      localStorage.removeItem(LIVE_SESSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearLiveSession() {
+  try {
+    localStorage.removeItem(LIVE_SESSION_KEY);
+  } catch {
+    // ignorar
+  }
+}
+
+export async function apiProbeRooms() {
+  const res = await fetch('/api/rooms', { cache: 'no-store' });
+  if (!res.ok) return { ok: false, realtimeAvailable: false };
+  return res.json();
+}
+
+export async function apiGetRoom(code, token = '') {
+  const qs = new URLSearchParams({ code });
+  if (token) qs.set('token', token);
+  const res = await fetch(`/api/rooms?${qs.toString()}`, { cache: 'no-store' });
+  const data = await res.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor.' }));
+  if (!res.ok && !data.error) data.error = `Error ${res.status}`;
+  return { status: res.status, ...data };
+}
+
+export async function apiRoomAction(payload, opts = {}) {
+  const res = await fetch('/api/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {}),
+    cache: 'no-store',
+    keepalive: Boolean(opts.keepalive),
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor.' }));
+  if (!res.ok && !data.error) data.error = `Error ${res.status}`;
+  return { status: res.status, ...data };
+}
+

@@ -3,7 +3,7 @@
 // +14 Melodías, +145 palabras de Ahorcado y 50 retos de Basta verificados.
 
 import { ARTE } from './bank/arte.js';
-import { CHISPAZO_EXTRA } from './bank/chispazo_extra.js?v=11.0.0';
+import { CHISPAZO_EXTRA } from './bank/chispazo_extra.js?v=11.1.0';
 import {
   CHISPAZO_APPROX,
   CHISPAZO_BASTA_EXTRA,

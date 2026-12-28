@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="11.0.0" />
+    <meta name="app-version" content="11.1.0" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.0.0" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.1.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -298,6 +298,7 @@
           <div class="res-box"><span>Recompensa</span><b id="resReward">+0 XP</b></div>
         </div>
         <div id="resCompareWrap" class="compare-wrap hidden"></div>
+        <p id="resOnlineWait" class="muted hidden" style="text-align:center;font-weight:700">⏳ Esperando revancha del anfitrión...</p>
         <div id="resUnlocks" class="chip-row" style="justify-content:center"></div>
         <div class="res-actions">
           <button class="btn btn-cta" id="btnReplay" type="button">🔁 Revancha</button>
@@ -377,29 +378,46 @@
       </div>
     </div>
 
-    <!-- ===== HOJA 3: SALA CON AMIGOS (ONLINE POR CÓDIGO) ===== -->
+    <!-- ===== HOJA 3: SALA CON AMIGOS (ONLINE 2 A 8) ===== -->
     <div id="onlineSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onlineSheetTitle">
       <div class="sheet">
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <div>
             <h2 id="onlineSheetTitle">Sala con amigos</h2>
-            <p class="muted">Las mismas preguntas por código o enlace.</p>
+            <p class="muted">De 2 a 8 jugadores en vivo, cada quien en su celular.</p>
           </div>
           <button class="icon-btn" data-close-sheet="onlineSheet" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div class="sheet-body stack" id="onlineSheetBody">
           <div class="info-banner" id="onlineStatusBanner">
-            🔗 <b>Salas por código y enlace</b> · Ambos juegan las mismas preguntas y luego comparan puntajes.
+            🌐 <b>Salas en vivo (2 a 8)</b> · Crea un código corto y juega sincronizado con tus amigos.
           </div>
 
-          <div class="grid2">
+          <div class="panel-box online-identity-row">
+            <label class="field" style="flex:1">
+              <span>Tu nombre</span>
+              <input class="input" id="inpOnlineName" type="text" maxlength="18" placeholder="Tu nombre" aria-label="Tu nombre en la sala" />
+            </label>
+            <label class="field" style="flex:1">
+              <span>Tu personaje</span>
+              <select class="select" id="selOnlineChibi" aria-label="Tu personaje en la sala"></select>
+            </label>
+          </div>
+
+          <div class="grid2" id="onlineEntryGrid">
             <div class="panel-box stack">
               <strong class="panel-label">Crear sala</strong>
               <select class="select" id="selOnRounds" aria-label="Rondas online">
                 <option value="6">6 rondas</option>
                 <option value="10" selected>10 rondas</option>
                 <option value="14">14 rondas</option>
+              </select>
+              <select class="select" id="selOnTime" aria-label="Tiempo por pregunta">
+                <option value="10">⏱️ 10s por pregunta</option>
+                <option value="15" selected>⏱️ 15s por pregunta</option>
+                <option value="20">⏱️ 20s por pregunta</option>
+                <option value="30">⏱️ 30s por pregunta</option>
               </select>
               <select class="select" id="selOnFormat" aria-label="Formato online">
                 <option value="classic">☕ Clásico (4 opciones)</option>
@@ -414,12 +432,12 @@
                 <option value="media">✨ Media</option>
                 <option value="dificil">🌶️ Difícil</option>
               </select>
-              <button class="btn btn-primary" id="btnCreateRoom" type="button">Crear código</button>
+              <button class="btn btn-primary" id="btnCreateRoom" type="button">Crear sala</button>
             </div>
             <div class="panel-box stack">
-              <strong class="panel-label">Unirse con enlace</strong>
-              <input class="input" id="inpJoinCode" type="text" placeholder="Pega código o URL..." aria-label="Código o enlace de sala" />
-              <button class="btn btn-sage" id="btnJoinRoom" type="button">Cargar sala</button>
+              <strong class="panel-label">Unirse con código o enlace</strong>
+              <input class="input" id="inpJoinCode" type="text" placeholder="Código CHP-XXXXX o enlace..." aria-label="Código o enlace de sala" />
+              <button class="btn btn-sage" id="btnJoinRoom" type="button">Unirse a sala</button>
               <p id="onlineJoinErr" class="err-inline hidden" role="alert"></p>
             </div>
           </div>
@@ -430,12 +448,17 @@
                 <span class="badge badge-honey" id="lobbyCodeBadge">CHP-XXXXX</span>
                 <strong id="lobbyTitle" style="display:block;margin-top:4px;font-size:15px">Sala lista</strong>
               </div>
-              <button class="btn btn-sm btn-soft" id="btnCopyRoomLink" type="button">📋 Compartir enlace</button>
+              <div class="row" style="gap:6px;flex-wrap:nowrap">
+                <button class="btn btn-sm btn-soft" id="btnCopyRoomCode" type="button">📋 Código</button>
+                <button class="btn btn-sm btn-soft" id="btnCopyRoomLink" type="button">🔗 Enlace</button>
+              </div>
             </div>
             <p class="muted" id="lobbyMeta"></p>
+            <div id="lobbyPlayersList" class="lobby-players-grid hidden"></div>
+            <p class="muted hidden" id="lobbyWaitHint"></p>
             <div id="lobbyRivalBox" class="rival-box hidden"></div>
             <div class="row">
-              <button class="btn btn-primary" id="btnStartOnline" type="button">¡Jugar este duelo!</button>
+              <button class="btn btn-primary" id="btnStartOnline" type="button">¡Empezar partida!</button>
               <button class="btn btn-sm btn-soft" id="btnClearOnline" type="button">Salir</button>
             </div>
           </div>
@@ -580,7 +603,7 @@
               <p class="muted">3. Prueba <b>Escalera de Riesgo</b> para multiplicar puntos o asegurar tu bolsa antes de fallar.</p>
               <p class="muted">4. En <b>Duelo Táctico 2P</b> cada jugador cuenta con Escudo, Doble ×2 y +5s.</p>
               <p class="muted">En <b>Mesa de amigos</b>, elige de 2 a 8 personas. Cada una juega tres turnos con comodines propios. Gana quien sume más puntos. El perfil guarda el progreso del primer jugador.</p>
-              <p class="muted">5. Con <b>Sala con amigos</b> generas un enlace único con las mismas preguntas y formato.</p>
+              <p class="muted">5. Con <b>Sala con amigos</b> crean una sala en vivo de 2 a 8 jugadores (cada quien en su cel) con código corto, marcador entre preguntas y revancha. Si no hay servidor en tiempo real disponible, usa el enlace determinista.</p>
             </div>
             <div class="panel-box stack">
               <strong>Atajos en computadora</strong>
@@ -602,6 +625,17 @@
       </div>
     </div>
 
+    <!-- Overlay Marcador en vivo entre preguntas (Sala 2-8) -->
+    <div id="onlineRevealOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onlineRevealTitle">
+      <div class="modal online-reveal-modal">
+        <h2 id="onlineRevealTitle">Marcador en vivo</h2>
+        <p class="muted" id="onlineRevealAnswer"></p>
+        <div id="onlineRevealList" class="reveal-list"></div>
+        <p class="muted" id="onlineRevealCountdown"></p>
+        <button class="btn btn-primary hidden" id="btnOnlineAdvance" type="button">Siguiente pregunta →</button>
+      </div>
+    </div>
+
     <!-- Modal Pausa -->
     <div id="pauseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <div class="modal">
@@ -612,6 +646,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=11.0.0"></script>
+    <script type="module" src="/duelo/js/app.js?v=11.1.0"></script>
   </body>
 </html>

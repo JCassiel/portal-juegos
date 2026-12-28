@@ -3,7 +3,7 @@
 // - Personalidad y globos de diálogo (CHAR_QUIPS) + expresiones thinking / streak.
 // - 8 arenas vivas con decoración ambiental temática.
 
-import { ARENAS, BOSSES, CHIBIS } from './storage.js?v=11.0.0';
+import { ARENAS, BOSSES, CHIBIS } from './storage.js?v=11.1.0';
 
 const CHAR_PALETTES = {
   nova:       { body: '#D86840', shade: '#B14E2C', belly: '#F9E6CD', ear: '#E8956F', cheek: '#F09B8A' },
