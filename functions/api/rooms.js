@@ -165,12 +165,13 @@ const PICK_CATEGORIES = [
   'Gastronomía y Cultura Pop',
 ];
 
-function buildSpecialRounds(rounds, seed) {
+function buildSpecialRounds(rounds, seed, playForm = 'competitive') {
   const map = {};
   const s = (Number(seed) >>> 0) || 1;
+  const isCoop = playForm === 'coop';
   if (rounds <= 3) return map;
   if (rounds === 4) {
-    const opts = ['lightning2x', 'steal', 'vs_leader'];
+    const opts = isCoop ? ['lightning2x'] : ['lightning2x', 'steal', 'vs_leader'];
     map[2] = opts[s % opts.length];
     return map;
   }
@@ -178,7 +179,7 @@ function buildSpecialRounds(rounds, seed) {
   const late = Math.max(mid + 1, Math.min(rounds - 2, Math.floor(rounds * 0.7)));
   map[mid] = 'last_picks';
   if (late !== mid && late < rounds - 1) {
-    map[late] = s % 2 === 0 ? 'steal' : 'vs_leader';
+    map[late] = isCoop ? 'lightning2x' : (s % 2 === 0 ? 'steal' : 'vs_leader');
   }
   map[rounds - 1] = 'lightning2x';
   return map;
@@ -195,21 +196,23 @@ function pickThreeCats(seed, qIndex) {
 }
 
 function initMatchMetaFields(meta, rounds, seed) {
-  meta.specialRounds = buildSpecialRounds(rounds, seed);
+  meta.specialRounds = buildSpecialRounds(rounds, seed, meta.config?.playForm || 'competitive');
   meta.specialCatByQ = {};
-  meta.qDiffByQ = { 0: 1 };
+  meta.qDiffByQ = { 0: meta.config?.minDiff || 1 };
   meta.lastPlacePickerId = null;
   meta.pickerCats = [];
   meta.midRanks = {};
   meta.leaderAtRound = {};
   meta.stealAppliedQ = {};
+  meta.teamStreak = 0;
+  meta.teamMaxStreak = 0;
 }
 
 function getRoundDurationMs(meta, qIndex = meta.qIndex) {
   const base = (meta.config.timeSec || 15) * 1000;
   const sp = meta.specialRounds?.[qIndex];
-  if (sp === 'lightning2x') return Math.max(10000, base - 3000);
-  return base;
+  if (sp === 'lightning2x') return Math.max(6000, base - 3000);
+  return Math.max(6000, base);
 }
 
 function getCurrentLeaderId(players) {
@@ -254,6 +257,13 @@ function recordRoundCloseStats(meta, players) {
   const qIdx = meta.qIndex || 0;
   const qKey = String(qIdx);
   const active = players.filter((p) => !p.left);
+
+  // Racha compartida del equipo en modo cooperativo
+  if (meta.config.playForm === 'coop' && active.length > 0) {
+    const anyCorrect = active.some((p) => p.answers?.[qKey]?.correct);
+    meta.teamStreak = anyCorrect ? (meta.teamStreak || 0) + 1 : 0;
+    meta.teamMaxStreak = Math.max(meta.teamMaxStreak || 0, meta.teamStreak);
+  }
 
   // Dificultad adaptativa si el modo es progresiva
   if (meta.config.diff === 'progresiva' && active.length > 0) {
@@ -405,6 +415,26 @@ function sanitizeRoom(meta, players, viewerToken) {
     });
   }
 
+  const isCoop = meta.config?.playForm === 'coop';
+  const teamScore = players.reduce((acc, p) => acc + (p.score || 0), 0);
+  const teamCorrect = players.reduce((acc, p) => acc + (p.correct || 0), 0);
+  const coopGoal = Math.max(1, Number(meta.config?.coopGoal) || 1000);
+  const coopGoalType = meta.config?.coopGoalType === 'hits' ? 'hits' : 'points';
+  const teamCurrent = coopGoalType === 'hits' ? teamCorrect : teamScore;
+  const team = isCoop
+    ? {
+        score: teamScore,
+        correct: teamCorrect,
+        streak: meta.teamStreak || 0,
+        maxStreak: meta.teamMaxStreak || 0,
+        goal: coopGoal,
+        goalType: coopGoalType,
+        current: teamCurrent,
+        progressPct: Math.min(100, Math.round((teamCurrent / coopGoal) * 100)),
+        won: teamCurrent >= coopGoal,
+      }
+    : null;
+
   return {
     code: meta.code,
     status: meta.status,
@@ -415,6 +445,7 @@ function sanitizeRoom(meta, players, viewerToken) {
     maxPlayers: MAX_PLAYERS,
     activeCount: active.length,
     config: meta.config,
+    team,
     qIndex: meta.qIndex || 0,
     qStartedAt: meta.qStartedAt || null,
     qDurationMs: meta.qDurationMs || 15000,
@@ -509,10 +540,18 @@ export async function onRequest(context) {
     const hostId = makePlayerId();
     const token = makeToken();
     const rounds = clamp(Number(body.rounds) || 10, 4, 20);
-    const timeSec = clamp(Number(body.timeSec) || 15, 10, 30);
+    const timeSec = clamp(Number(body.timeSec) || 15, 6, 30);
     const format = ALLOWED_FORMATS.has(body.format) ? body.format : 'classic';
     const diff = ALLOWED_DIFFS.has(body.diff) ? body.diff : 'progresiva';
     const seed = Number(body.seed) >>> 0 || Math.floor(Math.random() * 0xffffffff);
+    const playForm = body.playForm === 'coop' ? 'coop' : 'competitive';
+    const modeId = String(body.modeId || 'clasico').replace(/[^a-z0-9_]/gi, '').slice(0, 24) || 'clasico';
+    const modeName = String(body.modeName || 'Clásico').trim().slice(0, 28) || 'Clásico';
+    const modeIcon = String(body.modeIcon || '⚡').trim().slice(0, 6) || '⚡';
+    const coopGoal = clamp(Number(body.coopGoal) || 1000, 1, 50000);
+    const coopGoalType = body.coopGoalType === 'hits' ? 'hits' : 'points';
+    const multiplier = clamp(Number(body.multiplier) || 1, 0.5, 4);
+    const minDiff = clamp(Number(body.minDiff) || 1, 1, 3);
 
     const meta = {
       code,
@@ -526,8 +565,18 @@ export async function onRequest(context) {
       qStartedAt: null,
       qDurationMs: timeSec * 1000,
       revealUntil: null,
+      teamStreak: 0,
+      teamMaxStreak: 0,
       config: {
         edition: 11,
+        modeId,
+        modeName,
+        modeIcon,
+        playForm,
+        coopGoal,
+        coopGoalType,
+        multiplier,
+        minDiff,
         rounds,
         cat: String(body.cat || '').slice(0, 40),
         diff,
@@ -829,7 +878,7 @@ export async function onRequest(context) {
         const sp = meta.specialRounds?.[meta.qIndex] || null;
         const leaderId = meta.leaderAtRound?.[meta.qIndex] || null;
         const isLeader = Boolean(leaderId && leaderId === player.id);
-        let mult = player.streak >= 3 ? 1.5 : 1;
+        let mult = (player.streak >= 3 ? 1.5 : 1) * (Number(meta.config?.multiplier) || 1);
         if (sp === 'lightning2x') mult *= 2;
         let specialBonus = 0;
         if (sp === 'steal' && leaderId && !isLeader) specialBonus = 35;

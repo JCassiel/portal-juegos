@@ -1,18 +1,18 @@
-// Service Worker ligero para Chispazo v11.2.0
+// Service Worker ligero para Chispazo v11.3.0
 // Permite carga casi instantánea y Mesa de amigos 100% offline sin interceptar /api/* ni el hub.
 
-const CACHE_NAME = 'chispazo-v11.2.0';
+const CACHE_NAME = 'chispazo-v11.3.0';
 const CORE_ASSETS = [
   '/duelo/',
-  '/duelo/css/duelo.css?v=11.2.0',
-  '/duelo/js/app.js?v=11.2.0',
+  '/duelo/css/duelo.css?v=11.3.0',
+  '/duelo/js/app.js?v=11.3.0',
   '/duelo/js/audio.js?v=10.0',
-  '/duelo/js/characters.js?v=11.2.0',
-  '/duelo/js/modes.js?v=11.2.0',
-  '/duelo/js/online.js?v=11.2.0',
-  '/duelo/js/personality.js?v=11.2.0',
-  '/duelo/js/questions.js?v=11.2.0',
-  '/duelo/js/storage.js?v=11.2.0',
+  '/duelo/js/characters.js?v=11.3.0',
+  '/duelo/js/modes.js?v=11.3.0',
+  '/duelo/js/online.js?v=11.3.0',
+  '/duelo/js/personality.js?v=11.3.0',
+  '/duelo/js/questions.js?v=11.3.0',
+  '/duelo/js/storage.js?v=11.3.0',
   '/duelo/icons/icon.svg',
   '/duelo/manifest.webmanifest',
 ];
@@ -37,7 +37,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Nunca interceptar API en tiempo real ni rutas fuera de /duelo/
   if (url.pathname.startsWith('/api/') || !url.pathname.startsWith('/duelo/')) return;
 
   event.respondWith(

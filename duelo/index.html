@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="11.2.0" />
+    <meta name="app-version" content="11.3.0" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
-      content="Chispazo es un duelo cálido y vibrante de trivia y retos entre amigos y familia. 30 modos, más de 1,700 reactivos verificados, 16 personajes ilustrados y salas rápidas por código."
+      content="Chispazo es un duelo cálido y vibrante de trivia y retos entre amigos y familia. 26 modos unificados, más de 1,700 reactivos verificados, 16 personajes ilustrados y salas en vivo de 2 a 8."
     />
     <meta name="theme-color" content="#D86840" />
     <link rel="canonical" href="https://duelo.cassielrom.com/" />
@@ -19,13 +19,13 @@
     <meta property="og:title" content="Chispazo · Duelo de trivia y retos entre amigos" />
     <meta
       property="og:description"
-      content="Enciende la mesa con Chispazo: 30 modos de trivia y duelos, 9 categorías, 16 personajes animados, cosméticos desbloqueables y salas por código."
+      content="Enciende la mesa con Chispazo: 26 modos jugables Solo, Cooperativo o Con más gente, 9 categorías, 16 personajes animados y salas en vivo."
     />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Chispazo · Duelo de trivia y retos" />
     <meta
       name="twitter:description"
-      content="30 modos de trivia y duelos, más de 1,700 reactivos, 16 personajes animados y salas por código."
+      content="26 modos de trivia y retos, más de 1,700 reactivos, 16 personajes animados y salas en vivo de 2 a 8."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.2.0" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.3.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -126,7 +126,10 @@
         <section class="modes-section" aria-labelledby="featuredModesTitle">
           <div class="section-head">
             <h2 id="featuredModesTitle">Elige cómo jugar</h2>
-            <button class="text-link" id="btnAllModes" type="button">Ver más →</button>
+            <div class="row" style="gap:8px;flex-wrap:nowrap">
+              <button class="text-link" id="btnQuickJoinCode" type="button">🔑 Tengo código</button>
+              <button class="text-link" id="btnAllModes" type="button">Ver todos →</button>
+            </div>
           </div>
           <div class="featured-grid" id="featuredModesGrid"></div>
         </section>
@@ -293,6 +296,7 @@
         <h2 id="resTitle" class="res-title">¡Qué chispazo!</h2>
         <p class="muted" id="resSub"></p>
         <p id="resHostLine" class="host-line hidden"></p>
+        <div id="resCoopSummary" class="coop-summary-card hidden" aria-label="Resultado del equipo"></div>
         <div id="resPodium" class="podium-stage hidden" aria-label="Podio final"></div>
         <div class="results-stats">
           <div class="res-box"><span>Puntos</span><b id="resScore">0</b></div>
@@ -394,6 +398,7 @@
           <button class="icon-btn" data-close-sheet="onlineSheet" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div class="sheet-body stack" id="onlineSheetBody">
+          <div id="onlineModeBanner" class="coop-goal-pill hidden"></div>
           <div class="info-banner" id="onlineStatusBanner">
             🌐 <b>Salas en vivo (2 a 8)</b> · Crea un código corto y juega sincronizado con tus amigos.
           </div>
@@ -639,12 +644,72 @@
       </div>
     </div>
 
+    <!-- ===== HOJA 5: SELECTOR DE FORMA DE JUGAR (UNIFICADO) ===== -->
+    <div id="playFormSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playFormTitle">
+      <div class="sheet play-form-sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 id="playFormTitle">⚡ Clásico</h2>
+            <p class="muted" id="playFormDesc">Elige cómo quieres jugarlo.</p>
+          </div>
+          <button class="icon-btn" data-close-sheet="playFormSheet" type="button" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="sheet-body stack" id="playFormBody" style="gap:8px">
+          <div class="play-form-list" id="playFormList">
+            <button class="play-form-card" type="button" data-playform="solo">
+              <div class="play-form-head">
+                <strong>🧑 Solo</strong>
+                <span class="suggested-pill hidden" data-sugg="solo">Sugerido</span>
+              </div>
+              <small data-reason="solo">A tu ritmo contra el reloj y tu récord.</small>
+            </button>
+            <button class="play-form-card" type="button" data-playform="coop">
+              <div class="play-form-head">
+                <strong>🧡 Cooperativo</strong>
+                <span class="suggested-pill hidden" data-sugg="coop">Sugerido</span>
+              </div>
+              <small data-reason="coop">Equipo contra la meta; ganan o pierden juntos.</small>
+            </button>
+            <button class="play-form-card" type="button" data-playform="competitive">
+              <div class="play-form-head">
+                <strong>🏆 Con más gente</strong>
+                <span class="suggested-pill hidden" data-sugg="competitive">Sugerido</span>
+              </div>
+              <small data-reason="competitive">Competitivo 2 a 8 · podio y revancha.</small>
+            </button>
+          </div>
+
+          <div id="playFormGoalBox" class="coop-goal-pill hidden"></div>
+
+          <div id="playFormActions" class="stack" style="gap:7px">
+            <button class="btn btn-cta" id="btnFormGoSolo" type="button">¡Jugar solo! →</button>
+            <div id="playFormMultiRow" class="grid2 hidden">
+              <button class="btn btn-primary" id="btnFormGoOnline" type="button">🌐 Online (2–8)</button>
+              <button class="btn btn-sage" id="btnFormGoLocal" type="button">📱 Pasa y juega</button>
+            </div>
+            <div id="formTableSetup" class="context-card hidden" style="margin:0;padding:8px 10px">
+              <div class="row-between">
+                <label for="formTableSize" style="font-weight:800;font-size:13px">Personas en la mesa</label>
+                <select class="select" id="formTableSize" style="width:74px;min-height:36px">
+                  <option>2</option><option>3</option><option selected>4</option>
+                  <option>5</option><option>6</option><option>7</option><option>8</option>
+                </select>
+              </div>
+              <button class="btn btn-cta" id="btnFormStartLocal" type="button" style="margin-top:6px;min-height:42px">¡Empezar en la mesa! →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Overlay Marcador en vivo entre preguntas (Sala 2-8) -->
     <div id="onlineRevealOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onlineRevealTitle">
       <div class="modal online-reveal-modal">
         <h2 id="onlineRevealTitle">Marcador en vivo</h2>
         <p class="muted" id="onlineRevealAnswer"></p>
         <p class="host-line hidden" id="onlineRevealHostLine"></p>
+        <div id="coopRevealBar" class="coop-summary-card hidden"></div>
         <div id="onlineRevealSpecial" class="special-banner hidden"></div>
         <div id="lastPickBox" class="last-pick-box hidden">
           <strong id="lastPickTitle">🎯 ¡Te toca elegir la siguiente categoría!</strong>
@@ -666,6 +731,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=11.2.0"></script>
+    <script type="module" src="/duelo/js/app.js?v=11.3.0"></script>
   </body>
 </html>

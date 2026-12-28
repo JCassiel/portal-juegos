@@ -1,10 +1,9 @@
-// Chispazo v11.2 — Lógica principal con 30 modos, 9 categorías (+1,700 reactivos),
-// Don Chispa, escenarios vivos, podio animado, tarjeta compartible, rondas especiales
-// y salas en vivo de 2 a 8 jugadores.
+// Chispazo v11.3 — Flujo unificado: Modo → Solo / Cooperativo / Con más gente
+// (Online 2–8 o Pasa y juega). 26 modos sin duplicados.
 
 import { audio } from './audio.js?v=10.0';
-import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.2.0';
-import { FORMATS, MODE_GROUPS, MODE_MAP, MODES } from './modes.js?v=11.2.0';
+import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.3.0';
+import { FORMATS, getModePlayConfig, MODE_GROUPS, MODE_MAP, MODES, resolveMode } from './modes.js?v=11.3.0';
 import {
   apiGetRoom,
   apiProbeRooms,
@@ -19,13 +18,13 @@ import {
   parseLiveRoomFromSearch,
   parseRoomInput,
   saveLiveSession,
-} from './online.js?v=11.2.0';
+} from './online.js?v=11.3.0';
 import {
   createHostVoice,
   getRivalryBanter,
   renderResultCardCanvas,
   SPECIAL_ROUNDS,
-} from './personality.js?v=11.2.0';
+} from './personality.js?v=11.3.0';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -40,7 +39,7 @@ import {
   V6_EMOJIS,
   V6_MELODY,
   V6_VF,
-} from './questions.js?v=11.2.0';
+} from './questions.js?v=11.3.0';
 import {
   ACCESSORIES,
   ACHIEVEMENTS,
@@ -60,7 +59,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js?v=11.2.0';
+} from './storage.js?v=11.3.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -72,6 +71,9 @@ function escHtml(s) {
 
 let state = loadState();
 let selectedModeId = 'clasico';
+let formSheetModeId = 'clasico';
+let formSelectedPlayForm = 'solo';
+let pendingOnlineLaunch = null;
 let selectedFormat = 'classic';
 let selectedCat = '';
 let selectedTime = 15;
@@ -112,8 +114,8 @@ let previewStage = null;
 let playStage = null;
 let resStage = null;
 
-// 6 tarjetas = cuadrícula completa 3×2 en escritorio y 2×3 en móvil
-const FEATURED_MODES = ['clasico', 'pasar_jugar', '__online__'];
+// 4 tarjetas limpias en inicio (cero modos duplicados)
+const FEATURED_MODES = ['clasico', 'relampago', 'escalera', 'maraton_cat'];
 const SCHOOL_GRADES = ['Primaria', 'Secundaria', 'Prepa', 'Universidad', 'Posgrado'];
 const LADDER_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5];
 const TAUNTS = ['¡Buen ritmo!', '¡Qué buena pregunta!', '¡El tiempo suma bono!', '¡A encender chispas!'];
@@ -431,7 +433,7 @@ function updateStartSummary() {
 
 // --- BOTTOM SHEETS ---
 function openSheet(id) {
-  ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet'].forEach((sid) => {
+  ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet', 'playFormSheet'].forEach((sid) => {
     const el = $(sid);
     if (el && sid !== id) el.classList.add('hidden');
   });
@@ -444,8 +446,9 @@ function openSheet(id) {
   if (body) body.scrollTop = 0;
   if (id === 'charSheet') { renderCollection(); syncPreviewStage('enter'); }
   if (id === 'modesSheet') { renderModeGroups(); renderAllModes(); }
-  if (id === 'onlineSheet') { syncOnlineIdentityUI(); renderOnlineHistory(); renderOnlineLobby(); if (liveModeAvailable === null && !liveRoom) probeLiveRoomsLazy(); }
+  if (id === 'onlineSheet') { syncOnlineIdentityUI(); renderOnlineModeBanner(); renderOnlineHistory(); renderOnlineLobby(); if (liveModeAvailable === null && !liveRoom) probeLiveRoomsLazy(); }
   if (id === 'menuSheet') { renderSettingsCosmetics(); renderRecords(); }
+  if (id === 'playFormSheet') { renderPlayFormSheet(); }
   const focusTarget = target.querySelector('button, input, select, [tabindex]:not([tabindex="-1"])');
   if (focusTarget) requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
 }
@@ -453,8 +456,8 @@ function openSheet(id) {
 function closeSheet(id) {
   const target = id ? $(id) : null;
   if (target) target.classList.add('hidden');
-  else ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet'].forEach((sid) => $(sid)?.classList.add('hidden'));
-  const anyOpen = ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet'].some((sid) => $(sid) && !$(sid).classList.contains('hidden'));
+  else ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet', 'playFormSheet'].forEach((sid) => $(sid)?.classList.add('hidden'));
+  const anyOpen = ['charSheet', 'modesSheet', 'onlineSheet', 'menuSheet', 'playFormSheet'].some((sid) => $(sid) && !$(sid).classList.contains('hidden'));
   if (!anyOpen) {
     document.body.classList.remove('sheet-open');
     if (lastFocusEl && document.contains(lastFocusEl)) {
@@ -473,6 +476,7 @@ function showHomeView() {
   $('resultsScreen').classList.add('hidden');
   $('onlineRevealOverlay')?.classList.add('hidden');
   $('resOnlineWait')?.classList.add('hidden');
+  $('resCoopSummary')?.classList.add('hidden');
   if ($('btnReplay')) $('btnReplay').classList.remove('hidden');
   relWakeLock();
   audio.stopSpeak();
@@ -585,17 +589,6 @@ function renderFeaturedModes() {
   if (!grid) return;
   grid.innerHTML = '';
   FEATURED_MODES.forEach((mid) => {
-    if (mid === '__online__') {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'mode-card';
-      card.id = 'btnOpenOnlineCard';
-      card.setAttribute('aria-label', 'Sala con amigos: comparte un código y jueguen lo mismo');
-      card.innerHTML = '<div class="mode-card-top"><h4>🌐 Sala con amigos</h4></div><p>Comparte un código y jueguen lo mismo.</p>';
-      card.onclick = () => { audio.unlock(); audio.play('click'); audio.haptic(10, state.hapticsEnabled); openSheet('onlineSheet'); };
-      grid.appendChild(card);
-      return;
-    }
     const m = MODE_MAP[mid];
     if (!m) return;
     grid.appendChild(renderModeCardEl(m, () => {
@@ -605,6 +598,7 @@ function renderFeaturedModes() {
       syncMenuStage(false);
       updateStartSummary();
       menuStage?.trigger('select', 'left');
+      openPlayFormSheet(m.id);
     }));
   });
 }
@@ -614,7 +608,7 @@ function renderModeGroups() {
   if (!box) return;
   box.innerHTML = '';
   MODE_GROUPS.forEach((g) => {
-    const label = g === 'Versus' ? 'En pareja / Casa' : g;
+    const label = g === 'Versus' ? 'Reto / Casa' : g;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `chip${activeModeGroup === g ? ' active' : ''}`;
@@ -637,20 +631,111 @@ function renderAllModes() {
       renderFeaturedModes();
       syncMenuStage(false);
       updateStartSummary();
-      closeSheet('modesSheet');
-      menuStage?.trigger('select', 'left');
-      showToast(`${m.icon} ${m.name} listo para jugar`);
+      openPlayFormSheet(m.id);
     }));
   });
-  if (activeModeGroup === 'Todos' || activeModeGroup === 'Versus') {
-    const onlineCard = document.createElement('button');
-    onlineCard.type = 'button';
-    onlineCard.className = 'mode-card';
-    onlineCard.setAttribute('aria-label', 'Sala con amigos online por código o enlace');
-    onlineCard.innerHTML = '<div class="mode-card-top"><h4>🌐 Sala con amigos</h4><span class="mode-pill-tag">Online</span></div><p>Comparte un enlace único con las mismas preguntas.</p>';
-    onlineCard.onclick = () => { audio.unlock(); audio.play('click'); closeSheet('modesSheet'); openSheet('onlineSheet'); };
-    grid.appendChild(onlineCard);
+}
+
+function openPlayFormSheet(modeId) {
+  const mode = resolveMode(modeId);
+  formSheetModeId = mode.id;
+  const cfg = getModePlayConfig(mode);
+  const pref = state.preferredPlayForm || 'solo';
+  if (cfg[pref]?.enabled) formSelectedPlayForm = pref;
+  else if (cfg.solo.enabled) formSelectedPlayForm = 'solo';
+  else if (cfg.coop.enabled) formSelectedPlayForm = 'coop';
+  else formSelectedPlayForm = 'competitive';
+  $('formTableSetup')?.classList.add('hidden');
+  openSheet('playFormSheet');
+}
+
+function renderPlayFormSheet() {
+  const mode = resolveMode(formSheetModeId);
+  const cfg = getModePlayConfig(mode);
+  const pref = state.preferredPlayForm || 'solo';
+  if ($('playFormTitle')) $('playFormTitle').textContent = `${mode.icon} ${mode.name}`;
+  if ($('playFormDesc')) $('playFormDesc').textContent = mode.desc;
+
+  const baseDesc = {
+    solo: 'A tu ritmo contra el reloj y tu récord.',
+    coop: 'Equipo contra la meta; ganan o pierden juntos.',
+    competitive: 'Competitivo 2 a 8 · podio y revancha.',
+  };
+
+  document.querySelectorAll('#playFormList [data-playform]').forEach((btn) => {
+    const f = btn.dataset.playform;
+    const fc = cfg[f];
+    btn.disabled = !fc.enabled;
+    btn.classList.toggle('selected', f === formSelectedPlayForm && fc.enabled);
+    const reasonEl = btn.querySelector(`[data-reason="${f}"]`);
+    if (reasonEl) reasonEl.textContent = fc.enabled ? baseDesc[f] : (fc.reason || 'No disponible para este modo.');
+    const suggEl = btn.querySelector(`[data-sugg="${f}"]`);
+    if (suggEl) suggEl.classList.toggle('hidden', !(fc.enabled && f === pref));
+  });
+
+  const goalBox = $('playFormGoalBox');
+  if (goalBox) {
+    if (formSelectedPlayForm === 'coop' && cfg.coop.enabled) {
+      goalBox.textContent = `🎯 Meta del equipo: ${cfg.coop.goalLabel}`;
+      goalBox.classList.remove('hidden');
+    } else {
+      goalBox.classList.add('hidden');
+    }
   }
+
+  const soloBtn = $('btnFormGoSolo');
+  const multiRow = $('playFormMultiRow');
+  const onBtn = $('btnFormGoOnline');
+  const locBtn = $('btnFormGoLocal');
+  const curCfg = cfg[formSelectedPlayForm];
+  if (formSelectedPlayForm === 'solo') {
+    soloBtn?.classList.remove('hidden');
+    multiRow?.classList.add('hidden');
+    $('formTableSetup')?.classList.add('hidden');
+  } else {
+    soloBtn?.classList.add('hidden');
+    multiRow?.classList.remove('hidden');
+    if (onBtn) {
+      onBtn.disabled = !curCfg.supportsOnline;
+      onBtn.textContent = curCfg.supportsOnline ? '🌐 Online (2–8)' : 'Online no aplica';
+    }
+    if (locBtn) {
+      locBtn.disabled = !curCfg.supportsLocal;
+      locBtn.textContent = curCfg.localFixed2p ? '📱 En este cel (2P)' : '📱 Pasa y juega';
+    }
+  }
+}
+
+function renderOnlineModeBanner() {
+  const b = $('onlineModeBanner');
+  if (!b) return;
+  const p = pendingOnlineLaunch;
+  if (!p) {
+    b.classList.add('hidden');
+    return;
+  }
+  const m = resolveMode(p.modeId);
+  const fLabel = p.playForm === 'coop' ? '🧡 Cooperativo' : '🏆 Competitivo';
+  const gText = p.playForm === 'coop' && p.coopGoalLabel ? ` · Meta: ${p.coopGoalLabel}` : '';
+  b.textContent = `${m.icon} ${m.name} · ${fLabel}${gText}`;
+  b.classList.remove('hidden');
+}
+
+function renderCoopSummary(el, team, players = []) {
+  if (!el || !team) return;
+  el.classList.remove('hidden');
+  el.classList.toggle('won', Boolean(team.won));
+  const unit = team.goalType === 'hits' ? 'aciertos' : 'pts';
+  const title = team.won ? '🎉 ¡Meta lograda en equipo!' : '🧡 ¡Gran esfuerzo en equipo!';
+  const contribs = players.length
+    ? `<div class="coop-contrib-list">${players.map((p) => `<div class="coop-contrib-chip"><span>${escHtml(p.name)}</span><b>${team.goalType === 'hits' ? `${p.correct || 0} ✅` : `${p.score || 0} pts`}</b></div>`).join('')}</div>`
+    : '';
+  el.innerHTML = `
+    <strong>${title}</strong>
+    <div style="font-size:12.5px;font-weight:800;color:#5A3B22">${team.current} / ${team.goal} ${unit} · 🔥 Racha equipo: ${team.streak || 0} (máx ${team.maxStreak || 0})</div>
+    <div class="coop-bar"><i style="width:${team.progressPct || 0}%"></i></div>
+    ${contribs}
+  `;
 }
 
 function renderFormatAndCatChips() {
@@ -817,10 +902,26 @@ function startMode(modeId, opts = {}) {
   audio.unlock(); audio.play('click'); audio.haptic(10, state.hapticsEnabled); clearTimers(); reqWakeLock();
 
   const isOnline = Boolean(opts.onlineConfig);
-  const def = isOnline
+  const baseDef = isOnline
     ? { id: 'online', icon: '🌐', name: `Sala ${opts.onlineConfig.code}`, group: 'Online', type: 'trivia', questions: opts.onlineConfig.rounds, time: 15, arena: 'synthwave' }
-    : MODE_MAP[modeId] || MODES[0];
+    : resolveMode(modeId);
+  const localSeats = Number(opts.tableSeats) || 0;
+  const isTablePlay = !isOnline && (Boolean(baseDef.table) || localSeats >= 2);
+  const isLocalCoop = !isOnline && opts.playForm === 'coop';
+  const coopCfg = getModePlayConfig(baseDef).coop;
+  const def = isTablePlay
+    ? {
+        ...baseDef,
+        table: true,
+        twoPlayer: true,
+        handoff: true,
+        coop: isLocalCoop,
+        coopGoal: isLocalCoop ? (coopCfg?.goal || 1000) : 0,
+        coopGoalType: isLocalCoop ? (coopCfg?.goalType || 'points') : 'points',
+      }
+    : baseDef;
 
+  hostVoice.reset();
   const is2p = Boolean(def.twoPlayer);
   state.player1 = ($('inpP1')?.value || state.player1 || 'Cassiel').trim().slice(0, 18);
   state.player2 = ($('inpP2')?.value || state.player2 || 'Luisa').trim().slice(0, 18);
@@ -838,7 +939,7 @@ function startMode(modeId, opts = {}) {
     : (def.table || def.daily || def.type === 'basta' || def.type === 'ahorcado' || def.type === 'simon' ? 'classic' : opts.format || selectedFormat);
   const bounds = diffBounds(diffKey);
   const rng = isOnline ? createSeededRng(opts.onlineConfig.seed) : def.daily ? createSeededRng(hashDateSeed(todayISO())) : Math.random;
-  const seats = def.table ? (opts.resumeData?.scores.length || Number($('tableSize').value)) : 2;
+  const seats = def.table ? (opts.resumeData?.scores.length || localSeats || Number($('tableSize').value) || 2) : 2;
   const totalQ = def.table ? seats * tableRounds : isOnline
     ? opts.onlineConfig.rounds
     : Number(opts.rounds || (def.mastery || def.ladder ? def.questions : (def.twoPlayer || def.type === 'trivia' ? $('selRounds')?.value : def.questions)) || def.questions || 10);
@@ -857,9 +958,10 @@ function startMode(modeId, opts = {}) {
   }
 
   match = {
-    modeId: def.id, def, isOnline, onlineConfig: opts.onlineConfig || null, rivalResult: opts.rivalResult || null,
+    modeId: def.id, def, isOnline, isLocalCoop, playForm: opts.playForm || (isTablePlay ? 'competitive' : 'solo'),
+    onlineConfig: opts.onlineConfig || null, rivalResult: opts.rivalResult || null,
     rng, cat, diffKey, format,
-    roundTime: opts.resumeData?.roundTime || selectedTime,
+    roundTime: opts.resumeData?.roundTime || (def.time || selectedTime),
     seed: isOnline ? opts.onlineConfig.seed : Math.floor(Math.random() * 0xffffffff),
     names: [state.player1, is2p ? state.player2 : def.bossHp ? boss.name : 'La Casa'],
     chibis: [p1Chibi, oppChibi],
@@ -1508,10 +1610,25 @@ function finishMatch() {
     } else { title = '📤 ¡Resultado listo para enviar!'; sub = `Sala ${match.onlineConfig.code}`; }
     recordOnlineHistory(state, { code: match.onlineConfig.code, score: myRes.score, rival: match.rivalResult ? `${match.rivalResult.name}: ${match.rivalResult.score}` : 'Esperando rival', date: todayISO() });
   } else if (d.coop) {
-    const ts = match.scores[0] + match.scores[1]; won = ts >= d.coopGoal;
-    title = won ? '🏆 ¡Meta en equipo lograda!' : '🧡 ¡Gran trabajo juntos!';
-    cw.classList.remove('hidden'); cw.innerHTML = renderLocalCol(0, false) + renderLocalCol(1, false);
+    const teamScore = match.scores.reduce((a, b) => a + b, 0);
+    const teamHits = match.pStats.reduce((a, ps) => a + (ps.correct || 0), 0);
+    const goalType = d.coopGoalType === 'hits' ? 'hits' : 'points';
+    const goal = d.coopGoal || 1000;
+    const current = goalType === 'hits' ? teamHits : teamScore;
+    won = current >= goal;
+    title = won ? '🎉 ¡Meta en equipo lograda!' : '🧡 ¡Gran trabajo juntos!';
+    sub = `${d.icon} ${d.name} · Cooperativo`;
+    state.stats.coopGames = (state.stats.coopGames || 0) + 1;
+    if (won) state.stats.coopWins = (state.stats.coopWins || 0) + 1;
+    $('resPodium')?.classList.add('hidden');
+    const coopPlayers = match.names.map((name, i) => ({ name, score: match.scores[i], correct: match.pStats[i].correct }));
+    renderCoopSummary($('resCoopSummary'), {
+      won, goal, goalType, current, streak: 0, maxStreak: Math.max(...match.pStats.map((ps) => ps.maxStreak || 0)),
+      progressPct: Math.min(100, Math.round((current / Math.max(1, goal)) * 100)),
+    }, coopPlayers);
+    cw.classList.add('hidden');
   } else if (d.table) {
+    $('resCoopSummary')?.classList.add('hidden');
     const best = Math.max(...match.scores);
     const ranking = match.names.map((_, i) => i).sort((a, b) => match.scores[b] - match.scores[a]);
     const winners = ranking.filter(i => match.scores[i] === best);
@@ -1961,9 +2078,19 @@ function enterLiveOnlineMatch(room) {
   clearTimers();
   reqWakeLock();
   const c = room.config;
+  const isCoop = c.playForm === 'coop';
   const def = {
-    id: 'online', icon: '🌐', name: `Sala ${room.code}`, group: 'Online',
-    type: 'trivia', questions: c.rounds, time: c.timeSec || 15, arena: 'synthwave',
+    id: c.modeId || 'online',
+    icon: c.modeIcon || (isCoop ? '🧡' : '🌐'),
+    name: `${c.modeName || 'Clásico'}${isCoop ? ' Coop' : ''}`,
+    group: 'Online',
+    type: 'trivia',
+    questions: c.rounds,
+    time: c.timeSec || 15,
+    arena: 'synthwave',
+    coop: isCoop,
+    coopGoal: c.coopGoal || 1000,
+    coopGoalType: c.coopGoalType || 'points',
   };
   const rng = createSeededRng(c.seed);
   const bounds = diffBounds(c.diff || 'progresiva');
@@ -2105,8 +2232,14 @@ function renderLiveQuestionIfNeeded(room) {
   $('qBadge').textContent = q.diff === 3 ? 'Difícil' : q.diff === 2 ? 'Media' : 'Fácil';
   $('qBadge').className = `badge badge-diff d${q.diff || 1}`;
   $('qText').textContent = q.q;
-  $('msgBar').textContent = sp ? `${sp.icon} ${sp.shortDesc}` : '';
-  $('stageCallout').textContent = sp ? `${sp.icon} ${sp.label}` : `${room.activeCount || room.players.length} en sala`;
+  if (room.team) {
+    const unit = room.team.goalType === 'hits' ? 'aciertos' : 'pts';
+    $('msgBar').textContent = sp ? `${sp.icon} ${sp.shortDesc}` : `🧡 Meta equipo: ${room.team.current}/${room.team.goal} ${unit}`;
+    $('stageCallout').textContent = `🧡 ${room.team.current}/${room.team.goal} · 🔥${room.team.streak || 0}`;
+  } else {
+    $('msgBar').textContent = sp ? `${sp.icon} ${sp.shortDesc}` : '';
+    $('stageCallout').textContent = sp ? `${sp.icon} ${sp.label}` : `${room.activeCount || room.players.length} en sala`;
+  }
   audio.speakText(q.q, state.ttsEnabled);
 
   if (q.isApprox) {
@@ -2344,6 +2477,12 @@ function renderLiveReveal(room) {
     hLine.classList.remove('hidden');
   }
 
+  const coopBar = $('coopRevealBar');
+  if (coopBar) {
+    if (room.team) renderCoopSummary(coopBar, room.team, []);
+    else coopBar.classList.add('hidden');
+  }
+
   const spBox = $('onlineRevealSpecial');
   if (spBox) {
     const nextSp = room.nextSpecialRound ? SPECIAL_ROUNDS[room.nextSpecialRound] : null;
@@ -2424,47 +2563,63 @@ function renderLiveReveal(room) {
 function renderLiveFinished(room) {
   clearTimers();
   const players = room.players || [];
+  const isCoop = Boolean(room.team);
   const bestScore = players.length ? Math.max(...players.map((p) => p.score || 0)) : 0;
   const winners = players.filter((p) => (p.score || 0) === bestScore && !p.left);
   const me = players.find((p) => p.isSelf) || players[0];
-  const won = Boolean(me && winners.some((w) => w.id === me.id));
-  const title = winners.length > 1
-    ? `🤝 Empate · ${winners.map((w) => w.name).join(' y ')}`
-    : winners.length === 1
-      ? `🏆 ¡Gana ${winners[0].name}!`
-      : '🏁 Partida terminada';
-  const sub = `Sala ${room.code} · ${room.config.rounds} rondas · ${players.length} jugadores`;
+  const won = isCoop ? Boolean(room.team.won) : Boolean(me && winners.some((w) => w.id === me.id));
+  const title = isCoop
+    ? (room.team.won ? '🎉 ¡Ganaron en equipo!' : '🧡 ¡Casi lo logran juntos!')
+    : winners.length > 1
+      ? `🤝 Empate · ${winners.map((w) => w.name).join(' y ')}`
+      : winners.length === 1
+        ? `🏆 ¡Gana ${winners[0].name}!`
+        : '🏁 Partida terminada';
+  const sub = `${room.config.modeIcon || '⚡'} ${room.config.modeName || 'Clásico'} · Sala ${room.code} · ${room.config.rounds} rondas`;
 
   $('btnChallengeFriend')?.classList.add('hidden');
   $('btnCopyResultUrl')?.classList.add('hidden');
   const cw = $('resCompareWrap');
-  cw.classList.remove('hidden');
-  cw.innerHTML = players.map((p) => {
-    const tot = (p.correct || 0) + (p.wrong || 0);
-    const acc = tot ? Math.round(((p.correct || 0) / tot) * 100) : 0;
-    const isWin = (p.score || 0) === bestScore && !p.left;
-    return `<div class="compare-col${isWin ? ' winner' : ''}"><h3>${isWin ? '👑 ' : ''}${escHtml(p.name)}${p.isSelf ? ' (tú)' : ''}</h3><dl><dt>Puntos</dt><dd>${p.score}</dd><dt>Aciertos</dt><dd>${p.correct}/${tot} (${acc}%)</dd><dt>Mejor racha</dt><dd>${p.maxStreak} 🔥</dd><dt>Tiempo medio</dt><dd>${p.avgTimeMs ? `${(p.avgTimeMs / 1000).toFixed(1)}s` : '—'}</dd></dl></div>`;
-  }).join('');
+  if (isCoop) {
+    cw.classList.add('hidden');
+    cw.innerHTML = '';
+    $('resPodium')?.classList.add('hidden');
+    renderCoopSummary($('resCoopSummary'), room.team, players);
+  } else {
+    $('resCoopSummary')?.classList.add('hidden');
+    cw.classList.remove('hidden');
+    cw.innerHTML = players.map((p) => {
+      const tot = (p.correct || 0) + (p.wrong || 0);
+      const acc = tot ? Math.round(((p.correct || 0) / tot) * 100) : 0;
+      const isWin = (p.score || 0) === bestScore && !p.left;
+      return `<div class="compare-col${isWin ? ' winner' : ''}"><h3>${isWin ? '👑 ' : ''}${escHtml(p.name)}${p.isSelf ? ' (tú)' : ''}</h3><dl><dt>Puntos</dt><dd>${p.score}</dd><dt>Aciertos</dt><dd>${p.correct}/${tot} (${acc}%)</dd><dt>Mejor racha</dt><dd>${p.maxStreak} 🔥</dd><dt>Tiempo medio</dt><dd>${p.avgTimeMs ? `${(p.avgTimeMs / 1000).toFixed(1)}s` : '—'}</dd></dl></div>`;
+    }).join('');
+  }
 
   let rw = { xpGain: 0, starsGain: 0, leveledUp: false, newTrophies: [], newAch: [] };
   if (liveResultRecordedMatch !== room.matchNum && me) {
     liveResultRecordedMatch = room.matchNum;
-    if (won) state.stats.onlineWins = (state.stats.onlineWins || 0) + 1;
+    if (isCoop) {
+      state.stats.coopGames = (state.stats.coopGames || 0) + 1;
+      if (won) state.stats.coopWins = (state.stats.coopWins || 0) + 1;
+    } else if (won) {
+      state.stats.onlineWins = (state.stats.onlineWins || 0) + 1;
+    }
     rw = recordMatchResult(state, {
-      mode: 'online', score: me.score || 0, correct: me.correct || 0, wrong: me.wrong || 0,
+      mode: room.config.modeId || 'online', score: me.score || 0, correct: me.correct || 0, wrong: me.wrong || 0,
       maxStreak: me.maxStreak || 0, won, bossDefeated: false,
       perfectRound: (me.correct || 0) >= 6 && (me.wrong || 0) === 0, bonusReward: 0,
       catHits: match?.pStats?.[0]?.catHits || {},
     });
     const rivalBest = players.find((p) => !p.isSelf);
     recordOnlineHistory(state, {
-      code: room.code, score: me.score || 0,
-      rival: rivalBest ? `${rivalBest.name}: ${rivalBest.score}` : 'Sala',
+      code: room.code, score: isCoop ? room.team.score : (me.score || 0),
+      rival: isCoop ? `Coop ${room.team.current}/${room.team.goal}` : (rivalBest ? `${rivalBest.name}: ${rivalBest.score}` : 'Sala'),
       date: todayISO(),
     });
     audio.setTheme('victory');
     audio.play(rw.leveledUp ? 'levelUp' : won ? 'victory' : 'defeat');
-    launchConfetti();
+    if (won || !isCoop) launchConfetti();
   }
 
   const meTot = (me?.correct || 0) + (me?.wrong || 0);
@@ -2472,12 +2627,16 @@ function renderLiveFinished(room) {
   const hostLine = hostVoice.say('podium');
   $('resTitle').textContent = title;
   $('resSub').textContent = sub;
-  $('resScore').textContent = String(me?.score || 0);
+  $('resScore').textContent = String(isCoop ? room.team.score : (me?.score || 0));
   $('resAcc').textContent = `${meAcc}%`;
   $('resReward').textContent = rw.xpGain ? `+${rw.xpGain} XP · +${rw.starsGain}⭐` : '¡Partida lista!';
 
   const highlights = buildHighlightsFromPlayers(players);
-  renderPodiumAndHighlights({ ranking: players, highlights, title, subtitle: sub, hostLine });
+  if (isCoop) {
+    renderPodiumAndHighlights({ ranking: [], highlights, title, subtitle: sub, hostLine });
+  } else {
+    renderPodiumAndHighlights({ ranking: players, highlights, title, subtitle: sub, hostLine });
+  }
 
   const replayBtn = $('btnReplay');
   const waitHint = $('resOnlineWait');
@@ -2604,7 +2763,94 @@ function copyText(text, btn, okLabel) {
 // --- EVENTOS ---
 function wireEvents() {
   $('tableSize').onchange = updateStartSummary;
-  $('btnStartGame').onclick = () => startMode(selectedModeId);
+  $('btnStartGame').onclick = () => { audio.unlock(); audio.play('click'); openPlayFormSheet(selectedModeId); };
+  $('btnQuickJoinCode')?.addEventListener('click', () => {
+    audio.unlock(); audio.play('click');
+    pendingOnlineLaunch = null;
+    openSheet('onlineSheet');
+    requestAnimationFrame(() => $('inpJoinCode')?.focus());
+  });
+  $('playFormList')?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-playform]');
+    if (!card || card.disabled) return;
+    const f = card.dataset.playform;
+    audio.unlock(); audio.play('click');
+    formSelectedPlayForm = f;
+    state.preferredPlayForm = f;
+    saveState(state);
+    $('formTableSetup')?.classList.add('hidden');
+    renderPlayFormSheet();
+  });
+  $('btnFormGoSolo')?.addEventListener('click', () => {
+    state.preferredPlayForm = 'solo';
+    saveState(state);
+    closeSheet('playFormSheet');
+    startMode(formSheetModeId, { playForm: 'solo' });
+  });
+  $('btnFormGoOnline')?.addEventListener('click', () => {
+    const mode = resolveMode(formSheetModeId);
+    const cfg = getModePlayConfig(mode);
+    const f = formSelectedPlayForm === 'coop' ? 'coop' : 'competitive';
+    state.preferredPlayForm = f;
+    saveState(state);
+    pendingOnlineLaunch = {
+      modeId: mode.id,
+      modeName: mode.name,
+      modeIcon: mode.icon,
+      playForm: f,
+      rounds: Math.max(4, Math.min(20, Number(mode.questions) || 10)),
+      timeSec: Math.max(6, Math.min(30, Number(mode.time) || 15)),
+      cat: mode.mastery ? (selectedCat || '') : '',
+      diff: mode.minDiff ? 'dificil' : 'progresiva',
+      minDiff: mode.minDiff || 1,
+      multiplier: mode.multiplier || 1,
+      coopGoal: f === 'coop' ? (cfg.coop?.goal || 1000) : 1000,
+      coopGoalType: f === 'coop' ? (cfg.coop?.goalType || 'points') : 'points',
+      coopGoalLabel: f === 'coop' ? (cfg.coop?.goalLabel || '') : '',
+    };
+    if ($('selOnRounds')) {
+      const rVal = String(pendingOnlineLaunch.rounds);
+      if (!Array.from($('selOnRounds').options).some((o) => o.value === rVal)) {
+        const opt = document.createElement('option');
+        opt.value = rVal; opt.textContent = `${rVal} rondas`;
+        $('selOnRounds').appendChild(opt);
+      }
+      $('selOnRounds').value = rVal;
+    }
+    if ($('selOnTime')) {
+      const tVal = String(pendingOnlineLaunch.timeSec);
+      if (!Array.from($('selOnTime').options).some((o) => o.value === tVal)) {
+        const opt = document.createElement('option');
+        opt.value = tVal; opt.textContent = `⏱️ ${tVal}s por pregunta`;
+        $('selOnTime').appendChild(opt);
+      }
+      $('selOnTime').value = tVal;
+    }
+    if ($('selOnDiff')) $('selOnDiff').value = pendingOnlineLaunch.diff;
+    closeSheet('playFormSheet');
+    openSheet('onlineSheet');
+  });
+  $('btnFormGoLocal')?.addEventListener('click', () => {
+    const mode = resolveMode(formSheetModeId);
+    const cfg = getModePlayConfig(mode);
+    const f = formSelectedPlayForm === 'coop' ? 'coop' : 'competitive';
+    state.preferredPlayForm = f;
+    saveState(state);
+    if (cfg[f]?.localFixed2p) {
+      closeSheet('playFormSheet');
+      startMode(mode.id, { playForm: f });
+      return;
+    }
+    $('formTableSetup')?.classList.toggle('hidden');
+  });
+  $('btnFormStartLocal')?.addEventListener('click', () => {
+    const seats = Number($('formTableSize')?.value) || 2;
+    const f = formSelectedPlayForm === 'coop' ? 'coop' : 'competitive';
+    state.preferredPlayForm = f;
+    saveState(state);
+    closeSheet('playFormSheet');
+    startMode(formSheetModeId, { playForm: f, tableSeats: seats });
+  });
   $('btnOpenCharSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('charSheet'); };
   $('btnOpenMenuSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('menuSheet'); };
   $('btnAllModes').onclick = () => { audio.unlock(); audio.play('click'); openSheet('modesSheet'); };
@@ -2727,11 +2973,12 @@ function wireEvents() {
     audio.unlock(); audio.play('click');
     showOnlineJoinErr('');
     const prof = getOnlineProfile();
-    const rounds = Number($('selOnRounds').value) || 10;
-    const timeSec = Number($('selOnTime')?.value) || 15;
+    const launch = pendingOnlineLaunch || {};
+    const rounds = Number($('selOnRounds').value) || launch.rounds || 10;
+    const timeSec = Number($('selOnTime')?.value) || launch.timeSec || 15;
     const format = $('selOnFormat')?.value || 'classic';
-    const cat = $('selOnCat').value || '';
-    const diff = $('selOnDiff').value || 'progresiva';
+    const cat = $('selOnCat').value || launch.cat || '';
+    const diff = $('selOnDiff').value || launch.diff || 'progresiva';
     const seed = Math.floor(Math.random() * 0xffffffff);
     const btn = $('btnCreateRoom');
     btn.disabled = true;
@@ -2739,6 +2986,14 @@ function wireEvents() {
       const res = await apiRoomAction({
         action: 'create', rounds, timeSec, format, cat, diff, seed,
         name: prof.name, chibi: prof.chibi,
+        modeId: launch.modeId || 'clasico',
+        modeName: launch.modeName || 'Clásico',
+        modeIcon: launch.modeIcon || '⚡',
+        playForm: launch.playForm || 'competitive',
+        coopGoal: launch.coopGoal || 1000,
+        coopGoalType: launch.coopGoalType || 'points',
+        multiplier: launch.multiplier || 1,
+        minDiff: launch.minDiff || 1,
       });
       if (res.realtimeAvailable && res.ok && res.room) {
         if (res.serverNow) applyServerClock(res.serverNow);

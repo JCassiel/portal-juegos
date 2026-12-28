@@ -281,4 +281,84 @@ test('Don Chispa no repite frases en la misma partida y detecta rivalidades', ()
   assert.ok(banter.includes('Michi vs Lomito'));
 });
 
+// --- Pruebas v11.3.0: catálogo unificado y sala cooperativa/competitiva con modo ---
+import { MODES, getModePlayConfig, resolveMode } from './js/modes.js';
+
+test('Catálogo unificado: 26 modos sin duplicados y excepciones explicadas', () => {
+  assert.equal(MODES.length, 26);
+  assert.equal(new Set(MODES.map((m) => m.id)).size, 26);
+  assert.equal(new Set(MODES.map((m) => m.name)).size, 26);
+  assert.equal(resolveMode('pasar_jugar').id, 'clasico');
+  assert.equal(resolveMode('duelo_relampago').id, 'relampago');
+
+  let allThree = 0;
+  for (const m of MODES) {
+    const cfg = getModePlayConfig(m);
+    assert.ok(cfg.solo && cfg.coop && cfg.competitive);
+    for (const key of ['solo', 'coop', 'competitive']) {
+      if (!cfg[key].enabled) {
+        assert.ok(typeof cfg[key].reason === 'string' && cfg[key].reason.length > 8, `${m.id}.${key} debe explicar por qué no aplica`);
+      }
+    }
+    if (cfg.solo.enabled && cfg.coop.enabled && cfg.competitive.enabled) allThree += 1;
+  }
+  assert.equal(allThree, 18);
+});
+
+test('Sala online cooperativa: meta compartida, racha de equipo, sin robo y victoria colectiva', async () => {
+  const env = { DUELO_ROOMS: makeMockKv() };
+  const h = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'create', name: 'Cassiel', chibi: 'nova', rounds: 4, timeSec: 15,
+    modeId: 'clasico', modeName: 'Clásico', modeIcon: '⚡',
+    playForm: 'coop', coopGoal: 400, coopGoalType: 'points',
+  })).data;
+  const g = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'join', code: h.code, name: 'Ana', chibi: 'mia',
+  })).data;
+
+  assert.equal(h.room.config.playForm, 'coop');
+  assert.equal(h.room.config.modeId, 'clasico');
+  assert.ok(h.room.team);
+
+  const started = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'start', code: h.code, token: h.token, skipCountdown: true,
+  })).data;
+  assert.equal(started.room.status, 'playing');
+
+  // Recorrer 4 rondas: ambos aciertan las 4 -> meta superada y sin steal/vs_leader
+  for (let q = 0; q < 4; q++) {
+    await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h.code, token: h.token, qIndex: q, choice: 0, correct: true, timeMs: 1200 });
+    const rv = (await callRooms(env, 'POST', '/api/rooms', { action: 'answer', code: h.code, token: g.token, qIndex: q, choice: 0, correct: true, timeMs: 1500 })).data;
+    assert.ok(rv.room.specialRound !== 'steal' && rv.room.specialRound !== 'vs_leader');
+    assert.equal(rv.room.team.streak, q + 1);
+    await callRooms(env, 'POST', '/api/rooms', { action: 'advance', code: h.code, token: h.token });
+  }
+  const fin = (await callRooms(env, 'GET', `/api/rooms?code=${h.code}&token=${h.token}`)).data;
+  assert.equal(fin.room.status, 'finished');
+  assert.equal(fin.room.team.won, true);
+  assert.ok(fin.room.team.score >= 400);
+  assert.equal(fin.room.team.maxStreak, 4);
+});
+
+test('Sala online competitiva en modo antes solo: Relámpago (7s, x1.5)', async () => {
+  const env = { DUELO_ROOMS: makeMockKv() };
+  const h = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'create', name: 'Cassiel', chibi: 'nova', rounds: 4, timeSec: 7,
+    modeId: 'relampago', modeName: 'Relámpago', modeIcon: '⚡',
+    playForm: 'competitive', multiplier: 1.5,
+  })).data;
+  const g = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'join', code: h.code, name: 'Luis', chibi: 'leo',
+  })).data;
+  assert.equal(h.room.config.modeId, 'relampago');
+  assert.equal(h.room.config.timeSec, 7);
+  assert.equal(h.room.config.multiplier, 1.5);
+  await callRooms(env, 'POST', '/api/rooms', { action: 'start', code: h.code, token: h.token, skipCountdown: true });
+  const ans = (await callRooms(env, 'POST', '/api/rooms', {
+    action: 'answer', code: h.code, token: h.token, qIndex: 0, choice: 0, correct: true, timeMs: 1000,
+  })).data;
+  assert.ok(ans.room.me.score >= 220, `Relámpago x1.5 debería dar bono mayor, dio ${ans.room.me.score}`);
+});
+
+
 

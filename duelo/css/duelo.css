@@ -124,7 +124,7 @@ body {
     radial-gradient(circle at 50% 96%, var(--bg-glow-3), transparent 44%);
 }
 
-body.in-game { height: 100dvh; max-height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+html:has(body.in-game), body.in-game { height: 100dvh; max-height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 body.sheet-open { overflow: hidden; }
 
 body.screen-shake {
@@ -1957,6 +1957,7 @@ body[data-frame='fogata'] .compare-col.winner { background: #42311A; }
   #viewGame { gap:4px }
   #viewGame .hero-q-card { gap:5px; padding:7px 10px }
   #viewGame .opts-grid { gap:6px }
+  #viewGame #optsGrid .opt-btn { min-height:46px }
 }
 @media(max-height:680px) {
   #viewGame { gap:3px }
@@ -2194,5 +2195,100 @@ body[data-frame='olivo'] { --terracotta:#90502f; --surface:#fffdf2; --border:#c7
 }
 .highlight-chip small { display:block; font-size:10.5px; color:var(--muted); font-weight:800; }
 .highlight-chip b { display:block; font-size:12.5px; color:#2E2018; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ===== CHISPAZO v11.3.0: FLUJO UNIFICADO MODO -> FORMA -> ONLINE/MESA ===== */
+.play-form-sheet { max-height:92dvh; }
+.play-form-list { display:flex; flex-direction:column; gap:7px; }
+.play-form-card {
+  width:100%;
+  text-align:left;
+  padding:11px 13px;
+  border-radius:16px;
+  border:1.8px solid var(--border);
+  background:var(--surface);
+  color:var(--ink);
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  transition:border-color .15s ease, background .15s ease, transform .1s ease;
+}
+.play-form-card:active:not(:disabled) { transform:scale(.99); }
+.play-form-card.selected {
+  border-color:var(--terracotta);
+  background:#FFF5EC;
+  box-shadow:0 4px 12px rgba(216,104,64,.14);
+}
+.play-form-card:disabled {
+  opacity:.58;
+  cursor:not-allowed;
+  background:var(--surface-soft);
+}
+.play-form-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.play-form-head strong { font-size:15px; font-weight:800; }
+.play-form-card small { font-size:12px; font-weight:600; color:var(--muted); line-height:1.25; }
+.suggested-pill {
+  font-size:10.5px;
+  font-weight:800;
+  padding:2px 8px;
+  border-radius:999px;
+  background:#E7F4EE;
+  color:#214738;
+  border:1px solid rgba(53,100,81,.25);
+}
+.coop-goal-pill {
+  padding:8px 11px;
+  border-radius:12px;
+  background:#FFF4E2;
+  border:1.5px solid rgba(227,163,54,.55);
+  font-size:12.5px;
+  font-weight:800;
+  color:#5A3B1F;
+  text-align:center;
+}
+.coop-summary-card {
+  padding:11px 13px;
+  border-radius:16px;
+  background:#FFF7EA;
+  border:1.8px solid rgba(216,104,64,.35);
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  text-align:center;
+}
+.coop-summary-card.won { background:#EAF6EF; border-color:var(--sage); }
+.coop-summary-card strong { font-size:14.5px; color:#2E2018; }
+.coop-bar {
+  width:100%;
+  height:12px;
+  border-radius:999px;
+  background:rgba(112,74,46,.14);
+  overflow:hidden;
+}
+.coop-bar i {
+  display:block;
+  height:100%;
+  border-radius:999px;
+  background:linear-gradient(90deg, #E3A336, #4A8571);
+  transition:width .35s ease;
+}
+.coop-contrib-list {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  gap:5px;
+  text-align:left;
+}
+.coop-contrib-chip {
+  padding:5px 8px;
+  border-radius:10px;
+  background:rgba(255,255,255,.78);
+  border:1px solid var(--border);
+  font-size:11.5px;
+  font-weight:700;
+  display:flex;
+  justify-content:space-between;
+  gap:6px;
+}
+
 
 

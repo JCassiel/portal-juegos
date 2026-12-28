@@ -181,7 +181,7 @@ const ACH_BASE = [
   ['daily_7', '7 días seguidos', 'Racha diaria de 7 días', (s) => s.daily.streak >= 7],
   ['modes_5', 'Multiusos', 'Prueba 5 modos distintos', (s) => Object.keys(s.stats.modes).length >= 5],
   ['modes_15', 'Todoterreno', 'Prueba 15 modos distintos', (s) => Object.keys(s.stats.modes).length >= 15],
-  ['modes_30', 'Coleccionista Total', 'Prueba los 30 modos', (s) => Object.keys(s.stats.modes).length >= 30],
+  ['modes_30', 'Coleccionista Total', 'Prueba los 26 modos', (s) => Object.keys(s.stats.modes).length >= 26],
   ['level_3', 'Nivel 3', 'Alcanza nivel 3', (s) => s.level >= 3],
   ['level_5', 'Nivel 5', 'Alcanza nivel 5', (s) => s.level >= 5],
   ['level_8', 'Nivel 8', 'Alcanza nivel 8', (s) => s.level >= 8],
@@ -231,6 +231,7 @@ export function createDefaultState() {
     player2: 'Luisa',
     player1Chibi: 'nova',
     player2Chibi: 'kaito',
+    preferredPlayForm: 'solo',
     selectedBoss: 'dragon',
     graphicsMode: 'cozy',
     ttsEnabled: false,
@@ -248,6 +249,8 @@ export function createDefaultState() {
       perfectGames: 0,
       bankCount: 0,
       tacticsUsed: 0,
+      coopGames: 0,
+      coopWins: 0,
       modes: {},
       categories: {},
     },
@@ -300,6 +303,7 @@ function mergeDefaults(base, patch) {
   out.equipped = { ...base.equipped, ...(patch.equipped || {}) };
   out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
   out.player2Chibi = patch.player2Chibi || 'kaito';
+  out.preferredPlayForm = ['solo', 'coop', 'competitive'].includes(patch.preferredPlayForm) ? patch.preferredPlayForm : 'solo';
   out.selectedBoss = patch.selectedBoss || 'dragon';
   out.graphicsMode = patch.graphicsMode === '3d' ? '3d' : 'cozy';
   out.musicStyle = ['funk', 'chip', 'pop', 'retro'].includes(patch.musicStyle) ? patch.musicStyle : 'funk';
