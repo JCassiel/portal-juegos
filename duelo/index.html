@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="11.3.0" />
+    <meta name="app-version" content="11.3.1" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.3.0" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.3.1" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -59,10 +59,12 @@
           </div>
         </a>
         <div class="topbar-actions">
+          <button class="icon-btn" id="btnThemeToggle" type="button" title="Modo claro u oscuro" aria-label="Cambiar entre tema claro y oscuro">🌙</button>
           <button class="icon-btn" id="btnMusicTop" type="button" title="Sonido" aria-label="Activar o silenciar sonido">🔊</button>
           <button class="pill-btn" id="btnOpenMenuSheet" type="button" aria-label="Abrir ajustes, progreso y ayuda">
             <span>☰</span>
             <span>Menú</span>
+            <span id="menuMissionDot" class="mission-dot hidden" aria-hidden="true"></span>
           </button>
         </div>
       </header>
@@ -110,7 +112,10 @@
             <span>¡Jugar ahora!</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
-          <p class="start-summary" id="startSummary">Clásico · 10 rondas · Todas las categorías</p>
+          <div class="start-meta-row">
+            <p class="start-summary" id="startSummary">Clásico · 10 rondas · Todas las categorías</p>
+            <button class="mission-pill-btn hidden" id="homeMissionBtn" type="button">🎯 Misiones</button>
+          </div>
         </section>
 
         <!-- Sub-opciones contextuales (solo visibles si el modo elegido lo requiere) -->
@@ -126,8 +131,8 @@
         <section class="modes-section" aria-labelledby="featuredModesTitle">
           <div class="section-head">
             <h2 id="featuredModesTitle">Elige cómo jugar</h2>
-            <div class="row" style="gap:8px;flex-wrap:nowrap">
-              <button class="text-link" id="btnQuickJoinCode" type="button">🔑 Tengo código</button>
+            <div class="section-head-links">
+              <button class="text-link" id="btnQuickJoinCode" type="button">🔑 Código</button>
               <button class="text-link" id="btnAllModes" type="button">Ver todos →</button>
             </div>
           </div>
@@ -170,7 +175,6 @@
           <div class="play-stage-mount" id="playStageMount"></div>
           <canvas id="stage3d" class="hidden" aria-label="Escenario 3D opcional"></canvas>
           <div class="stage-callout" id="stageCallout">¡Bienvenidos a Chispazo!</div>
-          <div class="score-popup-layer" id="scorePopupLayer" aria-hidden="true"></div>
           <span class="stage-arena-tag" id="stageArenaTag">Patio Chispazo</span>
         </div>
 
@@ -216,6 +220,7 @@
 
         <!-- Fila 5: Tarjeta protagonista de pregunta -->
         <div class="hero-q-card" id="heroQCard">
+          <div class="score-popup-layer" id="scorePopupLayer" aria-hidden="true"></div>
           <div class="q-header">
             <span class="badge badge-cat" id="qCat">Categoría</span>
             <span class="badge badge-diff d1" id="qBadge">Fácil</span>
@@ -309,10 +314,12 @@
         <div id="resUnlocks" class="chip-row" style="justify-content:center"></div>
         <div class="res-actions">
           <button class="btn btn-cta" id="btnReplay" type="button">🔁 Revancha</button>
-          <button class="btn btn-honey" id="btnShareImage" type="button">🖼️ Compartir imagen</button>
-          <button class="btn btn-honey" id="btnChallengeFriend" type="button">⚡ Retar a un amigo</button>
-          <button class="btn btn-honey hidden" id="btnCopyResultUrl" type="button">📤 Copiar enlace de resultado</button>
-          <div class="row" style="justify-content:center;width:100%">
+          <div class="res-actions-grid">
+            <button class="btn btn-honey" id="btnShareImage" type="button">🖼️ Imagen</button>
+            <button class="btn btn-honey" id="btnChallengeFriend" type="button">⚡ Retar amigo</button>
+            <button class="btn btn-honey hidden" id="btnCopyResultUrl" type="button">📤 Copiar enlace</button>
+          </div>
+          <div class="res-actions-grid">
             <button class="btn btn-sm btn-soft" id="btnResMenu" type="button">🏠 Inicio</button>
             <button class="btn btn-sm btn-soft" id="btnShare" type="button">📲 Compartir</button>
           </div>
@@ -374,7 +381,7 @@
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <div>
-            <h2 id="modesSheetTitle">Todos los modos (<span id="modeCountLabel">30</span>)</h2>
+            <h2 id="modesSheetTitle">Todos los modos (<span id="modeCountLabel">26</span>)</h2>
             <p class="muted">Toca cualquiera para prepararlo en la mesa.</p>
           </div>
           <button class="icon-btn" data-close-sheet="modesSheet" type="button" aria-label="Cerrar">✕</button>
@@ -397,7 +404,7 @@
           </div>
           <button class="icon-btn" data-close-sheet="onlineSheet" type="button" aria-label="Cerrar">✕</button>
         </div>
-        <div class="sheet-body stack" id="onlineSheetBody">
+        <div class="sheet-body stack" id="onlineSheetBody" style="gap:9px">
           <div id="onlineModeBanner" class="coop-goal-pill hidden"></div>
           <div class="info-banner" id="onlineStatusBanner">
             🌐 <b>Salas en vivo (2 a 8)</b> · Crea un código corto y juega sincronizado con tus amigos.
@@ -415,35 +422,39 @@
           </div>
 
           <div class="grid2" id="onlineEntryGrid">
-            <div class="panel-box stack">
+            <div class="panel-box stack" style="gap:8px">
               <strong class="panel-label">Crear sala</strong>
-              <select class="select" id="selOnRounds" aria-label="Rondas online">
-                <option value="6">6 rondas</option>
-                <option value="10" selected>10 rondas</option>
-                <option value="14">14 rondas</option>
-              </select>
-              <select class="select" id="selOnTime" aria-label="Tiempo por pregunta">
-                <option value="10">⏱️ 10s por pregunta</option>
-                <option value="15" selected>⏱️ 15s por pregunta</option>
-                <option value="20">⏱️ 20s por pregunta</option>
-                <option value="30">⏱️ 30s por pregunta</option>
-              </select>
-              <select class="select" id="selOnFormat" aria-label="Formato online">
-                <option value="classic">☕ Clásico (4 opciones)</option>
-                <option value="mix">✨ Mix Chispazo</option>
-                <option value="vf">✅ Verdadero / Falso</option>
-                <option value="emojis">😎 Emojis</option>
-              </select>
+              <div class="grid2-compact">
+                <select class="select" id="selOnRounds" aria-label="Rondas online">
+                  <option value="6">6 rondas</option>
+                  <option value="10" selected>10 rondas</option>
+                  <option value="14">14 rondas</option>
+                </select>
+                <select class="select" id="selOnTime" aria-label="Tiempo por pregunta">
+                  <option value="10">⏱️ 10s</option>
+                  <option value="15" selected>⏱️ 15s</option>
+                  <option value="20">⏱️ 20s</option>
+                  <option value="30">⏱️ 30s</option>
+                </select>
+              </div>
+              <div class="grid2-compact">
+                <select class="select" id="selOnFormat" aria-label="Formato online">
+                  <option value="classic">☕ Clásico</option>
+                  <option value="mix">✨ Mix</option>
+                  <option value="vf">✅ V / F</option>
+                  <option value="emojis">😎 Emojis</option>
+                </select>
+                <select class="select" id="selOnDiff" aria-label="Dificultad online">
+                  <option value="progresiva">📈 Progresiva</option>
+                  <option value="facil">🌱 Fácil</option>
+                  <option value="media">✨ Media</option>
+                  <option value="dificil">🌶️ Difícil</option>
+                </select>
+              </div>
               <select class="select" id="selOnCat" aria-label="Categoría online"></select>
-              <select class="select" id="selOnDiff" aria-label="Dificultad online">
-                <option value="progresiva">📈 Progresiva</option>
-                <option value="facil">🌱 Fácil</option>
-                <option value="media">✨ Media</option>
-                <option value="dificil">🌶️ Difícil</option>
-              </select>
               <button class="btn btn-primary" id="btnCreateRoom" type="button">Crear sala</button>
             </div>
-            <div class="panel-box stack">
+            <div class="panel-box stack" style="gap:8px">
               <strong class="panel-label">Unirse con código o enlace</strong>
               <input class="input" id="inpJoinCode" type="text" placeholder="Código CHP-XXXXX o enlace..." aria-label="Código o enlace de sala" />
               <button class="btn btn-sage" id="btnJoinRoom" type="button">Unirse a sala</button>
@@ -627,8 +638,8 @@
 
     <!-- Overlay Pasar y Jugar 2P -->
     <div id="handoffOverlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="handoffTitle">
-      <div class="modal">
-        <span style="font-size:44px" aria-hidden="true">📱</span>
+      <div class="modal handoff-modal">
+        <div id="handoffAvatar" class="handoff-avatar" aria-hidden="true">📱</div>
         <h2 id="handoffTitle">Pasa el teléfono</h2>
         <p class="muted" id="handoffSub"></p>
         <button class="btn btn-cta" id="btnHandoffReady" type="button">¡Listo, ver pregunta!</button>
@@ -731,6 +742,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=11.3.0"></script>
+    <script type="module" src="/duelo/js/app.js?v=11.3.1"></script>
   </body>
 </html>

@@ -1,9 +1,9 @@
-// Chispazo v11.3 — Flujo unificado: Modo → Solo / Cooperativo / Con más gente
+// Chispazo v11.3.1 — Rediseño/pulido máximo: claro/oscuro AA, escritorio y móvil sin scroll
 // (Online 2–8 o Pasa y juega). 26 modos sin duplicados.
 
 import { audio } from './audio.js?v=10.0';
-import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.3.0';
-import { FORMATS, getModePlayConfig, MODE_GROUPS, MODE_MAP, MODES, resolveMode } from './modes.js?v=11.3.0';
+import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.3.1';
+import { FORMATS, getModePlayConfig, MODE_GROUPS, MODE_MAP, MODES, resolveMode } from './modes.js?v=11.3.1';
 import {
   apiGetRoom,
   apiProbeRooms,
@@ -18,13 +18,13 @@ import {
   parseLiveRoomFromSearch,
   parseRoomInput,
   saveLiveSession,
-} from './online.js?v=11.3.0';
+} from './online.js?v=11.3.1';
 import {
   createHostVoice,
   getRivalryBanter,
   renderResultCardCanvas,
   SPECIAL_ROUNDS,
-} from './personality.js?v=11.3.0';
+} from './personality.js?v=11.3.1';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -39,7 +39,7 @@ import {
   V6_EMOJIS,
   V6_MELODY,
   V6_VF,
-} from './questions.js?v=11.3.0';
+} from './questions.js?v=11.3.1';
 import {
   ACCESSORIES,
   ACHIEVEMENTS,
@@ -59,7 +59,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js?v=11.3.0';
+} from './storage.js?v=11.3.1';
 
 const $ = (id) => document.getElementById(id);
 
@@ -73,6 +73,7 @@ let state = loadState();
 let selectedModeId = 'clasico';
 let formSheetModeId = 'clasico';
 let formSelectedPlayForm = 'solo';
+let formSuggestedPlayForm = 'solo';
 let pendingOnlineLaunch = null;
 let selectedFormat = 'classic';
 let selectedCat = '';
@@ -114,8 +115,8 @@ let previewStage = null;
 let playStage = null;
 let resStage = null;
 
-// 4 tarjetas limpias en inicio (cero modos duplicados)
-const FEATURED_MODES = ['clasico', 'relampago', 'escalera', 'maraton_cat'];
+// 6 tarjetas equilibradas en inicio (2×3 móvil, 3×2 escritorio, cero huérfanas)
+const FEATURED_MODES = ['clasico', 'relampago', 'escalera', 'maraton_cat', 'jefe', 'diario'];
 const SCHOOL_GRADES = ['Primaria', 'Secundaria', 'Prepa', 'Universidad', 'Posgrado'];
 const LADDER_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5];
 const TAUNTS = ['¡Buen ritmo!', '¡Qué buena pregunta!', '¡El tiempo suma bono!', '¡A encender chispas!'];
@@ -385,6 +386,27 @@ function syncHeroPlayerPill() {
   }
   if ($('homeStarsPill')) $('homeStarsPill').textContent = `⭐ ${state.stars}`;
   if ($('starsBadge')) $('starsBadge').textContent = `⭐ ${state.stars}`;
+  syncMissionIndicators();
+}
+
+function syncMissionIndicators() {
+  const items = state.missions?.items || [];
+  const claimable = items.filter((m) => m.progress >= m.target && !m.claimed).length;
+  const doneCount = items.filter((m) => m.progress >= m.target).length;
+  const dot = $('menuMissionDot');
+  if (dot) dot.classList.toggle('hidden', claimable === 0);
+  const pill = $('homeMissionBtn');
+  if (pill) {
+    if (claimable > 0) {
+      pill.textContent = `🎁 ${claimable} ${claimable === 1 ? 'misión lista' : 'misiones listas'}`;
+      pill.classList.remove('hidden');
+    } else if (items.length) {
+      pill.textContent = `🎯 Misiones ${doneCount}/${items.length}`;
+      pill.classList.remove('hidden');
+    } else {
+      pill.classList.add('hidden');
+    }
+  }
 }
 
 const tableRounds = 3;
@@ -446,7 +468,14 @@ function openSheet(id) {
   if (body) body.scrollTop = 0;
   if (id === 'charSheet') { renderCollection(); syncPreviewStage('enter'); }
   if (id === 'modesSheet') { renderModeGroups(); renderAllModes(); }
-  if (id === 'onlineSheet') { syncOnlineIdentityUI(); renderOnlineModeBanner(); renderOnlineHistory(); renderOnlineLobby(); if (liveModeAvailable === null && !liveRoom) probeLiveRoomsLazy(); }
+  if (id === 'onlineSheet') {
+    if (!pendingOnlineLaunch && $('selOnRounds') && $('selRounds')) {
+      const rVal = $('selRounds').value;
+      if (Array.from($('selOnRounds').options).some((o) => o.value === rVal)) $('selOnRounds').value = rVal;
+    }
+    syncOnlineIdentityUI(); renderOnlineModeBanner(); renderOnlineHistory(); renderOnlineLobby();
+    if (liveModeAvailable === null && !liveRoom) probeLiveRoomsLazy();
+  }
   if (id === 'menuSheet') { renderSettingsCosmetics(); renderRecords(); }
   if (id === 'playFormSheet') { renderPlayFormSheet(); }
   const focusTarget = target.querySelector('button, input, select, [tabindex]:not([tabindex="-1"])');
@@ -506,7 +535,20 @@ function showResultsScreen() {
 }
 
 // --- RENDER MENÚ Y AJUSTES ---
-function applyFrame() { document.body.dataset.frame = state.equipped.frame || 'neon'; }
+function applyFrame() {
+  const frame = state.equipped.frame || 'neon';
+  document.body.dataset.frame = frame;
+  const isDark = frame === 'fogata';
+  if (!isDark) state.lastLightFrame = frame;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isDark ? '#1F1814' : '#D86840');
+  const toggle = $('btnThemeToggle');
+  if (toggle) {
+    toggle.textContent = isDark ? '☀️' : '🌙';
+    toggle.title = isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro (Fogata)';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
+}
 
 function applyAudioUI() {
   audio.configure({
@@ -579,7 +621,7 @@ function renderModeCardEl(m, onClick) {
   el.setAttribute('aria-label', `${m.name}: ${m.desc}`);
   let badge = isSel ? '<span class="mode-check">✓</span>' : '';
   if (m.daily && !isSel) badge = `<span class="mode-pill-tag">${dailyBadgeText()}</span>`;
-  el.innerHTML = `<div class="mode-card-top"><h4>${m.icon} ${escHtml(m.name)}</h4>${badge}</div><p>${escHtml(m.desc)}</p>`;
+  el.innerHTML = `<div class="mode-card-top"><h4><span class="mode-icon-badge" aria-hidden="true">${m.icon}</span><span>${escHtml(m.name)}</span></h4>${badge}</div><p>${escHtml(m.desc)}</p>`;
   el.onclick = onClick;
   return el;
 }
@@ -645,6 +687,7 @@ function openPlayFormSheet(modeId) {
   else if (cfg.solo.enabled) formSelectedPlayForm = 'solo';
   else if (cfg.coop.enabled) formSelectedPlayForm = 'coop';
   else formSelectedPlayForm = 'competitive';
+  formSuggestedPlayForm = formSelectedPlayForm;
   $('formTableSetup')?.classList.add('hidden');
   openSheet('playFormSheet');
 }
@@ -652,7 +695,6 @@ function openPlayFormSheet(modeId) {
 function renderPlayFormSheet() {
   const mode = resolveMode(formSheetModeId);
   const cfg = getModePlayConfig(mode);
-  const pref = state.preferredPlayForm || 'solo';
   if ($('playFormTitle')) $('playFormTitle').textContent = `${mode.icon} ${mode.name}`;
   if ($('playFormDesc')) $('playFormDesc').textContent = mode.desc;
 
@@ -670,7 +712,7 @@ function renderPlayFormSheet() {
     const reasonEl = btn.querySelector(`[data-reason="${f}"]`);
     if (reasonEl) reasonEl.textContent = fc.enabled ? baseDesc[f] : (fc.reason || 'No disponible para este modo.');
     const suggEl = btn.querySelector(`[data-sugg="${f}"]`);
-    if (suggEl) suggEl.classList.toggle('hidden', !(fc.enabled && f === pref));
+    if (suggEl) suggEl.classList.toggle('hidden', !(fc.enabled && f === formSuggestedPlayForm));
   });
 
   const goalBox = $('playFormGoalBox');
@@ -732,7 +774,7 @@ function renderCoopSummary(el, team, players = []) {
     : '';
   el.innerHTML = `
     <strong>${title}</strong>
-    <div style="font-size:12.5px;font-weight:800;color:#5A3B22">${team.current} / ${team.goal} ${unit} · 🔥 Racha equipo: ${team.streak || 0} (máx ${team.maxStreak || 0})</div>
+    <div class="coop-meta-line">${team.current} / ${team.goal} ${unit} · 🔥 Racha equipo: ${team.streak || 0} (máx ${team.maxStreak || 0})</div>
     <div class="coop-bar"><i style="width:${team.progressPct || 0}%"></i></div>
     ${contribs}
   `;
@@ -776,10 +818,19 @@ function renderSettingsCosmetics() {
     FRAMES.forEach((f) => {
       const owned = state.unlocked.frames.includes(f.id);
       const eq = state.equipped.frame === f.id;
+      const canBuy = !owned && !f.milestone && state.stars >= f.cost;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `chip${eq ? ' active' : ''}`;
-      b.textContent = eq ? `✓ ${f.name}` : owned ? f.name : `${f.name} · ${f.milestone || f.cost + "⭐"}`;
+      b.className = `chip${eq ? ' active' : owned ? '' : canBuy ? ' can-buy' : ' locked'}`;
+      b.textContent = eq
+        ? `✓ ${f.name}`
+        : owned
+          ? f.name
+          : f.milestone
+            ? `🔒 ${f.name}`
+            : canBuy
+              ? `✨ ${f.name} · ${f.cost}⭐`
+              : `🔒 ${f.name} · ${f.cost}⭐`;
       b.onclick = () => {
         if (owned) state.equipped.frame = f.id;
         else if (f.milestone) return showToast(f.milestone);
@@ -796,10 +847,17 @@ function renderSettingsCosmetics() {
     ARENAS.forEach((a) => {
       const owned = state.unlocked.arenas.includes(a.id);
       const eq = state.equipped.arena === a.id;
+      const canBuy = !owned && state.stars >= a.cost;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `chip${eq ? ' active' : ''}`;
-      b.textContent = eq ? `✓ ${a.name}` : owned ? a.name : `${a.name} · ${a.cost}⭐`;
+      b.className = `chip${eq ? ' active' : owned ? '' : canBuy ? ' can-buy' : ' locked'}`;
+      b.textContent = eq
+        ? `✓ ${a.name}`
+        : owned
+          ? a.name
+          : canBuy
+            ? `✨ ${a.name} · ${a.cost}⭐`
+            : `🔒 ${a.name} · ${a.cost}⭐`;
       b.onclick = () => {
         if (owned) state.equipped.arena = a.id;
         else if (state.stars >= a.cost) { state.stars -= a.cost; state.unlocked.arenas.push(a.id); state.equipped.arena = a.id; audio.play('unlock'); audio.haptic([15, 25, 15], state.hapticsEnabled); showToast(`🌄 Escenario ${a.name} desbloqueado`); }
@@ -979,6 +1037,7 @@ function startMode(modeId, opts = {}) {
     suddenDeathRounds: 0, inSuddenDeath: false, currentBet: null,
     buzzLocked: false, stealAttempt: false, bombTime: 14, blitzLeft: 60, potatoTime: 11,
     cupStage: 0, hang: null, simon: null, isDual,
+    coopStreak: 0, coopMaxStreak: 0, displayedRound: 1,
   };
 
   if (def.table) {
@@ -1058,7 +1117,12 @@ function promptHandoff() {
   if (!match) return;
   clearTimers();
   if (match.i >= match.questions.length) return finishMatch();
-  $('handoffTitle').textContent = `Turno de ${match.names[match.turn]} · J${match.turn + 1}`;
+  const ha = $('handoffAvatar');
+  if (ha) {
+    const ch = match.chibis[match.turn] || 'nova';
+    ha.innerHTML = renderCharacterSVG(ch, { accessory: match.turn === 0 ? (state.equipped.accessory || 'none') : 'none' });
+  }
+  $('handoffTitle').textContent = `Turno de ${match.names[match.turn]}`;
   $('handoffSub').textContent = match.def.table
     ? `Pasa el dispositivo · Vuelta ${1 + Math.floor(match.i / match.names.length)} de ${Math.ceil(match.questions.length / match.names.length)} · ${match.scores[match.turn]} pts`
     : `Ronda ${match.i + 1} de ${match.questions.length} — sin ver la respuesta.`;
@@ -1088,9 +1152,9 @@ function updateLifelineButtons() {
     $('btnTacDouble').classList.toggle('active-tac', Boolean(match.activeTactic.double));
   } else {
     const used = match.usedByPlayer[currentOwner()];
-    $('btnFifty').disabled = !showTrivia || used.f;
-    $('btnPlus').disabled = !showTrivia || used.p;
-    $('btnSkip').disabled = !showTrivia || used.s;
+    $('btnFifty').disabled = !showTrivia || used.f || match.locked;
+    $('btnPlus').disabled = !showTrivia || used.p || match.locked;
+    $('btnSkip').disabled = !showTrivia || used.s || match.locked;
   }
 }
 
@@ -1099,8 +1163,11 @@ function updateHud() {
   const d = match.def;
   const p0 = match.pStats[0];
   const p1 = match.pStats[1];
-  const prog = d.blitz ? `${Math.ceil(match.blitzLeft)}s` : d.type === 'ahorcado' || (d.type === 'cup' && match.cupStage === 1) ? `${match.hang.idx + 1}/${match.hang.words.length}` : d.type === 'simon' || (d.type === 'cup' && match.cupStage === 2) ? `${match.simon.round}/${match.simon.maxRound}` : `${Math.min(match.i + 1, match.questions.length)}/${match.questions.length}`;
-  $('stageModePill').textContent = d.table ? `Mesa · ${prog}` : `${d.icon} ${d.name} • ${prog}`;
+  const shownRound = match.locked && match.cur && match.displayedRound
+    ? Math.min(match.displayedRound, match.questions.length)
+    : Math.min(match.i + 1, match.questions.length);
+  const prog = d.blitz ? `${Math.ceil(match.blitzLeft)}s` : d.type === 'ahorcado' || (d.type === 'cup' && match.cupStage === 1) ? `${match.hang.idx + 1}/${match.hang.words.length}` : d.type === 'simon' || (d.type === 'cup' && match.cupStage === 2) ? `${match.simon.round}/${match.simon.maxRound}` : `${shownRound}/${match.questions.length}`;
+  $('stageModePill').textContent = `${d.icon} ${d.name}${d.coop ? ' · Coop' : ''} • ${prog}`;
 
   const strip = $('modeStrip');
   const showStrip = Boolean(d.bossHp || d.raceGoal || d.hotPotato || d.twoPlayer || d.ladder || d.mastery);
@@ -1136,12 +1203,13 @@ function updateHud() {
     $('modeStripLabel').textContent = `🥔 Turno de ${match.names[match.turn]}`;
     $('modeStripRight').textContent = `${Math.max(5, Math.round(match.potatoTime))}s`;
   } else if (d.twoPlayer) {
+    const teamSum = match.scores.reduce((a, b) => a + b, 0);
     $('modeStripLabel').textContent = match.stealAttempt
       ? `🦊 Robo de ${match.names[match.turn]}`
       : match.inSuddenDeath
         ? `⚡ Desempate • ${match.names[match.turn]}`
         : d.coop
-          ? `🧡 Equipo • ${match.scores[0] + match.scores[1]}/${d.coopGoal}`
+          ? `🧡 Equipo • ${teamSum}/${d.coopGoal}`
           : `Turno de ${match.names[match.turn]}`;
     $('modeStripRight').textContent = d.coop ? '❤️'.repeat(Math.max(0, match.lives)) : `J${match.turn + 1}`;
   }
@@ -1149,7 +1217,11 @@ function updateHud() {
   if (d.table) {
     $('tableScores').replaceChildren(...match.scores.map((score, i) => {
       const badge = document.createElement('span');
-      badge.textContent = `J${i + 1} · ${score}`;
+      const rawName = String(match.names[i] || `J${i + 1}`).trim();
+      const mDef = rawName.match(/^Jugador\s+(\d+)$/i);
+      const shortName = mDef ? `J${mDef[1]}` : rawName.split(/\s+/)[0].slice(0, 9);
+      badge.textContent = `${shortName} · ${score}`;
+      badge.title = `${match.names[i]}: ${score} pts`;
       badge.classList.toggle('current', i === match.turn);
       return badge;
     }));
@@ -1264,7 +1336,11 @@ function renderCurrentStep() {
 
   const q = match.questions[match.i];
   match.cur = q; match.locked = false;
+  match.displayedRound = match.i + 1;
   match.activeTactic = { shield: false, double: false };
+  if (document.activeElement instanceof HTMLElement && $('viewGame')?.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
 
   if (d.type === 'buzzer' && !match.buzzLocked) {
     hideSubPanels(); $('buzzerPanel').classList.remove('hidden');
@@ -1416,6 +1492,10 @@ function answerTrivia(btn, origIdx) {
 
   if (ok) {
     ps.correct += 1; ps.streak += 1; ps.maxStreak = Math.max(ps.maxStreak, ps.streak);
+    if (d.coop) {
+      match.coopStreak = (match.coopStreak || 0) + 1;
+      match.coopMaxStreak = Math.max(match.coopMaxStreak || 0, match.coopStreak);
+    }
     if (q.cat) ps.catHits[q.cat] = (ps.catHits[q.cat] || 0) + 1;
     let mult = d.multiplier || 1;
     if (d.ladder) mult *= LADDER_STEPS[Math.min(match.ladderStep, LADDER_STEPS.length - 1)];
@@ -1463,6 +1543,7 @@ function answerTrivia(btn, origIdx) {
       playStage?.say('¡Escudo activado!', side, 1200);
     } else {
       ps.streak = 0;
+      if (d.coop) match.coopStreak = 0;
       if (d.ladder && match.ladderBag > 0) {
         showScorePopup(`💥 -${match.ladderBag} bolsa`, 'bad');
         match.ladderBag = 0;
@@ -1594,6 +1675,12 @@ function finishMatch() {
   let won = match.scores[0] >= 300 || acc >= 60; let bossDefeated = false;
   let title = '🎉 ¡Qué chispazo!'; let sub = `${d.icon} ${d.name}`; lastOnlineResultUrl = '';
   const cw = $('resCompareWrap'); cw.innerHTML = ''; cw.classList.add('hidden');
+  $('resPodium')?.classList.add('hidden');
+  if ($('resPodium')) $('resPodium').innerHTML = '';
+  $('resHighlights')?.classList.add('hidden');
+  if ($('resHighlights')) $('resHighlights').innerHTML = '';
+  $('resHostLine')?.classList.add('hidden');
+  $('resCoopSummary')?.classList.add('hidden');
   $('btnCopyResultUrl').classList.add('hidden');
   $('btnChallengeFriend').classList.toggle('hidden', !!d.table);
 
@@ -1620,10 +1707,11 @@ function finishMatch() {
     sub = `${d.icon} ${d.name} · Cooperativo`;
     state.stats.coopGames = (state.stats.coopGames || 0) + 1;
     if (won) state.stats.coopWins = (state.stats.coopWins || 0) + 1;
-    $('resPodium')?.classList.add('hidden');
     const coopPlayers = match.names.map((name, i) => ({ name, score: match.scores[i], correct: match.pStats[i].correct }));
     renderCoopSummary($('resCoopSummary'), {
-      won, goal, goalType, current, streak: 0, maxStreak: Math.max(...match.pStats.map((ps) => ps.maxStreak || 0)),
+      won, goal, goalType, current,
+      streak: match.coopStreak || 0,
+      maxStreak: Math.max(match.coopMaxStreak || 0, ...match.pStats.map((ps) => ps.maxStreak || 0)),
       progressPct: Math.min(100, Math.round((current / Math.max(1, goal)) * 100)),
     }, coopPlayers);
     cw.classList.add('hidden');
@@ -1667,7 +1755,8 @@ function finishMatch() {
   const leader = d.table ? match.scores.indexOf(Math.max(...match.scores)) : 0;
   const stats = match.pStats[leader];
   const leaderAcc = Math.round(100 * stats.correct / (stats.answers || 1));
-  $('resScore').textContent = String(d.coop ? match.scores[0] + match.scores[1] : match.scores[leader]);
+  const coopTotalScore = match.scores.reduce((a, b) => a + b, 0);
+  $('resScore').textContent = String(d.coop ? coopTotalScore : match.scores[leader]);
   $('resAcc').textContent = `${d.table ? leaderAcc : acc}%`; $('resReward').textContent = `+${rw.xpGain} XP · +${rw.starsGain}⭐`;
   const ul = $('resUnlocks'); ul.innerHTML = '';
   if (rw.leveledUp) ul.innerHTML += `<span class="badge badge-honey">⬆️ Nivel ${state.level} · ${escHtml(getRankTitle(state.level))}</span>`;
@@ -1780,7 +1869,7 @@ function renderRecords() {
       const done = m.progress >= m.target;
       const r = document.createElement('div'); r.className = 'mission-row';
       r.innerHTML = `<div style="flex:1"><b>${escHtml(m.title)}</b> (${m.progress}/${m.target})<div class="mission-bar"><i style="width:${Math.min(100, (m.progress / m.target) * 100)}%"></i></div></div><button class="btn btn-sm ${done && !m.claimed ? 'btn-ok' : 'btn-soft'}" ${!done || m.claimed ? 'disabled' : ''} type="button">${m.claimed ? '✓' : `+${m.reward}⭐`}</button>`;
-      r.querySelector('button').onclick = () => { if (done && !m.claimed) { m.claimed = true; state.stars += m.reward; audio.play('bank'); saveState(state); renderRecords(); syncHeroPlayerPill(); } };
+      r.querySelector('button').onclick = () => { if (done && !m.claimed) { m.claimed = true; state.stars += m.reward; audio.play('bank'); audio.haptic([15, 25, 15], state.hapticsEnabled); saveState(state); renderRecords(); syncHeroPlayerPill(); launchConfetti(); showToast(`🎁 ¡Recompensa cobrada! +${m.reward}⭐`); } };
       mb.appendChild(r);
     });
   }
@@ -2394,6 +2483,7 @@ function renderPodiumAndHighlights({ ranking, highlights, title, subtitle, hostL
         ranking[2] ? { ...ranking[2], rank: 3, medal: '🥉' } : null,
       ].filter(Boolean);
       podiumEl.classList.remove('hidden');
+      podiumEl.classList.toggle('is-2p', ranking.length === 2);
       podiumEl.innerHTML = slots.map((p) => `
         <div class="podium-col rank-${p.rank}">
           <span aria-hidden="true">${p.medal}</span>
@@ -2403,6 +2493,7 @@ function renderPodiumAndHighlights({ ranking, highlights, title, subtitle, hostL
         </div>`).join('');
     } else {
       podiumEl.classList.add('hidden');
+      podiumEl.classList.remove('is-2p');
       podiumEl.innerHTML = '';
     }
   }
@@ -2435,7 +2526,7 @@ function buildHighlightsFromPlayers(players) {
   if (bestStreak && bestStreak.maxStreak > 0) {
     out.push({ icon: '🔥', label: 'Mejor racha', value: `${bestStreak.name} (${bestStreak.maxStreak})` });
   }
-  const fastestPool = players.filter((p) => (p.bestTimeMs || p.avgTimeMs) > 0);
+  const fastestPool = players.filter((p) => (p.correct || 0) > 0 && (p.bestTimeMs || p.avgTimeMs) > 0);
   if (fastestPool.length) {
     const fastest = fastestPool.sort((a, b) => (a.bestTimeMs || a.avgTimeMs) - (b.bestTimeMs || b.avgTimeMs))[0];
     const ms = fastest.bestTimeMs || fastest.avgTimeMs;
@@ -2853,6 +2944,27 @@ function wireEvents() {
   });
   $('btnOpenCharSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('charSheet'); };
   $('btnOpenMenuSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('menuSheet'); };
+  $('btnThemeToggle')?.addEventListener('click', () => {
+    audio.unlock(); audio.play('click'); audio.haptic(8, state.hapticsEnabled);
+    const isDark = (state.equipped.frame || 'neon') === 'fogata';
+    if (!state.unlocked.frames.includes('fogata')) state.unlocked.frames.push('fogata');
+    if (isDark) {
+      state.equipped.frame = state.lastLightFrame && state.lastLightFrame !== 'fogata' ? state.lastLightFrame : 'neon';
+    } else {
+      state.lastLightFrame = state.equipped.frame || 'neon';
+      state.equipped.frame = 'fogata';
+    }
+    saveState(state);
+    applyFrame();
+    renderSettingsCosmetics();
+    showToast(isDark ? '☀️ Tema claro activado' : '🌙 Tema oscuro Noche de Fogata');
+  });
+  $('homeMissionBtn')?.addEventListener('click', () => {
+    audio.unlock(); audio.play('click');
+    openSheet('menuSheet');
+    const tabBtn = document.querySelector('#menuTabs [data-menutab="progress"]');
+    tabBtn?.click();
+  });
   $('btnAllModes').onclick = () => { audio.unlock(); audio.play('click'); openSheet('modesSheet'); };
   $('btnBankEscalera')?.addEventListener('click', bankEscaleraPoints);
 

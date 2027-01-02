@@ -72,7 +72,7 @@ export const FRAMES = [
   { id: 'atardecer', name: 'Barro al Atardecer', cost: 80 },
   { id: 'esmeralda', name: 'Jardín de Salvia', cost: 120 },
   { id: 'galaxia', name: 'Café de Noche', cost: 180 },
-  { id: 'fogata', name: 'Noche de Fogata', cost: 200 },
+  { id: 'fogata', name: 'Noche de Fogata', cost: 0 },
   { id: 'dorado', name: 'Miel y Canela', cost: 240 },
   { id: 'papel_picado', name: 'Papel Picado', cost: 280 },
   { id: 'cyberpunk', name: 'Talavera', cost: 300 },
@@ -88,7 +88,7 @@ export const TROPHIES = [
   { id: 't_daily', name: 'Constancia', icon: '📅', desc: 'Completa el Reto Diario' },
   { id: 't_modes5', name: 'Explorador', icon: '🧭', desc: 'Juega 5 modos distintos' },
   { id: 't_modes15', name: 'Maestro Arcade', icon: '🎮', desc: 'Juega 15 modos distintos' },
-  { id: 't_modes30', name: 'Leyenda Total', icon: '👑', desc: 'Juega los 30 modos' },
+  { id: 't_modes30', name: 'Leyenda Total', icon: '👑', desc: 'Juega los 26 modos' },
   { id: 't_score1500', name: 'Élite 1500', icon: '💎', desc: 'Supera 1,500 pts en una partida' },
   { id: 't_collector', name: 'Coleccionista', icon: '✨', desc: 'Desbloquea 8 cosméticos extra' },
 ];
@@ -265,7 +265,7 @@ export function createDefaultState() {
       chibis: ['nova', 'kaito', 'capibara', 'luchador'],
       accessories: ['none', 'lentes'],
       arenas: ['coliseo', 'observatorio'],
-      frames: ['neon'],
+      frames: ['neon', 'fogata'],
       celebrations: ['confeti'],
     },
     equipped: {
@@ -275,6 +275,7 @@ export function createDefaultState() {
       frame: 'neon',
       celebration: 'confeti',
     },
+    lastLightFrame: 'neon',
     migratedFromLegacy: false,
   };
 }
@@ -301,6 +302,7 @@ function mergeDefaults(base, patch) {
     celebrations: Array.isArray(patch.unlocked?.celebrations) ? Array.from(new Set([...base.unlocked.celebrations, ...patch.unlocked.celebrations])) : base.unlocked.celebrations,
   };
   out.equipped = { ...base.equipped, ...(patch.equipped || {}) };
+  out.lastLightFrame = patch.lastLightFrame && patch.lastLightFrame !== 'fogata' ? patch.lastLightFrame : 'neon';
   out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
   out.player2Chibi = patch.player2Chibi || 'kaito';
   out.preferredPlayForm = ['solo', 'coop', 'competitive'].includes(patch.preferredPlayForm) ? patch.preferredPlayForm : 'solo';
