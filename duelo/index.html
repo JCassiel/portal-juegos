@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="app-version" content="11.3.1" />
+    <meta name="app-version" content="11.4.0" />
     <title>Chispazo · Duelo de trivia y retos entre amigos</title>
     <meta
       name="description"
@@ -33,7 +33,7 @@
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.3.1" />
+    <link rel="stylesheet" href="/duelo/css/duelo.css?v=11.4.0" />
   </head>
   <body data-frame="neon">
     <canvas id="confettiCanvas" aria-hidden="true"></canvas>
@@ -99,17 +99,13 @@
         </section>
 
         <section class="play-cta-block" aria-label="Iniciar partida">
-          <div id="tableSetup" class="context-card hidden">
-            <label>Personas en la mesa
-              <select class="input" id="tableSize">
-                <option>2</option><option>3</option><option selected>4</option>
-                <option>5</option><option>6</option><option>7</option><option>8</option>
-              </select>
-            </label>
-            <details><summary>Personalizar nombres</summary><div id="tableNames"></div></details>
+          <div class="home-form-bar" id="homePlayFormBar" role="group" aria-label="Cómo quieres jugar">
+            <button class="home-form-btn active" data-homeform="solo" type="button">🧑 Solo</button>
+            <button class="home-form-btn" data-homeform="coop" type="button">🧡 Cooperativo</button>
+            <button class="home-form-btn" data-homeform="competitive" type="button">🏆 Con más gente</button>
           </div>
           <button class="btn btn-cta" id="btnStartGame" type="button">
-            <span>¡Jugar ahora!</span>
+            <span id="btnStartGameLabel">¡Jugar Clásico · Solo!</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
           <div class="start-meta-row">
@@ -699,15 +695,18 @@
               <button class="btn btn-primary" id="btnFormGoOnline" type="button">🌐 Online (2–8)</button>
               <button class="btn btn-sage" id="btnFormGoLocal" type="button">📱 Pasa y juega</button>
             </div>
-            <div id="formTableSetup" class="context-card hidden" style="margin:0;padding:8px 10px">
-              <div class="row-between">
-                <label for="formTableSize" style="font-weight:800;font-size:13px">Personas en la mesa</label>
-                <select class="select" id="formTableSize" style="width:74px;min-height:36px">
+            <div id="formTableSetup" class="context-card form-table-setup hidden" style="margin:0;padding:11px 12px">
+              <div class="row-between" id="formTableSizeRow">
+                <label for="formTableSize" style="font-weight:800;font-size:13.5px">Personas en la mesa</label>
+                <select class="select" id="formTableSize" style="width:76px;min-height:40px">
                   <option>2</option><option>3</option><option selected>4</option>
                   <option>5</option><option>6</option><option>7</option><option>8</option>
                 </select>
               </div>
-              <button class="btn btn-cta" id="btnFormStartLocal" type="button" style="margin-top:6px;min-height:42px">¡Empezar en la mesa! →</button>
+              <p class="form-names-hint" id="formNamesHint">Escribe y confirma el nombre de cada jugador</p>
+              <div id="formPlayerNames" class="form-player-names"></div>
+              <p id="formNamesErr" class="err-inline hidden" role="alert"></p>
+              <button class="btn btn-cta" id="btnFormStartLocal" type="button" style="margin-top:4px;min-height:48px;font-size:16.5px">¡Confirmar nombres y jugar! →</button>
             </div>
           </div>
         </div>
@@ -742,6 +741,6 @@
       </div>
     </div>
 
-    <script type="module" src="/duelo/js/app.js?v=11.3.1"></script>
+    <script type="module" src="/duelo/js/app.js?v=11.4.0"></script>
   </body>
 </html>

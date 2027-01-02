@@ -360,5 +360,32 @@ test('Sala online competitiva en modo antes solo: Relámpago (7s, x1.5)', async 
   assert.ok(ans.room.me.score >= 220, `Relámpago x1.5 debería dar bono mayor, dio ${ans.room.me.score}`);
 });
 
+import {
+  createDefaultState,
+  getInitialTableNames,
+  normalizePlayerNames,
+  persistTableNames,
+} from './js/storage.js';
+
+test('Pass-and-play: valida nombres vacíos, persiste nombres reales y los recupera por número de jugadores', () => {
+  const emptyRes = normalizePlayerNames(['Ana', '   ', 'Sofía'], 3);
+  assert.equal(emptyRes.ok, false);
+  assert.equal(emptyRes.missingIndex, 1);
+
+  const okRes = normalizePlayerNames(['  Ana  ', 'Beto', 'Sofía María'], 3);
+  assert.equal(okRes.ok, true);
+  assert.deepEqual(okRes.names, ['Ana', 'Beto', 'Sofía María']);
+
+  const st = createDefaultState();
+  // Al pedir 3 jugadores sin haberlos guardado, el 3.º queda vacío (sin autocompletar silencioso)
+  assert.deepEqual(getInitialTableNames(st, 3), ['Cassiel', 'Luisa', '']);
+
+  persistTableNames(st, okRes.names);
+  assert.equal(st.player1, 'Ana');
+  assert.equal(st.player2, 'Beto');
+  assert.deepEqual(st.tableNames, ['Ana', 'Beto', 'Sofía María']);
+  assert.deepEqual(getInitialTableNames(st, 4), ['Ana', 'Beto', 'Sofía María', '']);
+});
+
 
 

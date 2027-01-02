@@ -229,6 +229,7 @@ export function createDefaultState() {
     stars: 160,
     player1: 'Cassiel',
     player2: 'Luisa',
+    tableNames: [],
     player1Chibi: 'nova',
     player2Chibi: 'kaito',
     preferredPlayForm: 'solo',
@@ -280,6 +281,43 @@ export function createDefaultState() {
   };
 }
 
+export function normalizePlayerNames(rawNames, count) {
+  const n = Math.max(2, Math.min(8, Number(count) || 2));
+  const names = [];
+  for (let i = 0; i < n; i++) {
+    const clean = String(Array.isArray(rawNames) ? (rawNames[i] ?? '') : '').trim().replace(/\s+/g, ' ').slice(0, 18);
+    if (!clean) {
+      return { ok: false, names, missingIndex: i };
+    }
+    names.push(clean);
+  }
+  return { ok: true, names, missingIndex: -1 };
+}
+
+export function persistTableNames(state, names) {
+  if (!state || !Array.isArray(names)) return state;
+  const cleaned = names.slice(0, 8).map((s) => String(s ?? '').trim().replace(/\s+/g, ' ').slice(0, 18)).filter(Boolean);
+  if (!cleaned.length) return state;
+  state.tableNames = cleaned;
+  state.player1 = cleaned[0];
+  if (cleaned[1]) state.player2 = cleaned[1];
+  return state;
+}
+
+export function getInitialTableNames(state, count) {
+  const n = Math.max(2, Math.min(8, Number(count) || 2));
+  const saved = Array.isArray(state?.tableNames) ? state.tableNames : [];
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const fromSaved = typeof saved[i] === 'string' ? saved[i].trim() : '';
+    if (fromSaved) out.push(fromSaved.slice(0, 18));
+    else if (i === 0 && typeof state?.player1 === 'string' && state.player1.trim()) out.push(state.player1.trim().slice(0, 18));
+    else if (i === 1 && typeof state?.player2 === 'string' && state.player2.trim()) out.push(state.player2.trim().slice(0, 18));
+    else out.push('');
+  }
+  return out;
+}
+
 function mergeDefaults(base, patch) {
   const out = { ...base, ...patch, version: 10 };
   out.audio = { ...base.audio, ...(patch.audio || {}) };
@@ -303,6 +341,9 @@ function mergeDefaults(base, patch) {
   };
   out.equipped = { ...base.equipped, ...(patch.equipped || {}) };
   out.lastLightFrame = patch.lastLightFrame && patch.lastLightFrame !== 'fogata' ? patch.lastLightFrame : 'neon';
+  out.tableNames = Array.isArray(patch.tableNames)
+    ? patch.tableNames.slice(0, 8).map((s) => String(s ?? '').trim().slice(0, 18))
+    : [];
   out.player1Chibi = patch.player1Chibi || out.equipped.chibi || 'nova';
   out.player2Chibi = patch.player2Chibi || 'kaito';
   out.preferredPlayForm = ['solo', 'coop', 'competitive'].includes(patch.preferredPlayForm) ? patch.preferredPlayForm : 'solo';

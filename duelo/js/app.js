@@ -1,9 +1,9 @@
-// Chispazo v11.3.1 — Rediseño/pulido máximo: claro/oscuro AA, escritorio y móvil sin scroll
+// Chispazo v11.4.0 — Nombres explícitos en Pasa y juega, menús simplificados y animaciones
 // (Online 2–8 o Pasa y juega). 26 modos sin duplicados.
 
 import { audio } from './audio.js?v=10.0';
-import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.3.1';
-import { FORMATS, getModePlayConfig, MODE_GROUPS, MODE_MAP, MODES, resolveMode } from './modes.js?v=11.3.1';
+import { CozyStage, getCharacterQuip, renderCharacterSVG } from './characters.js?v=11.4.0';
+import { FORMATS, getModePlayConfig, MODE_GROUPS, MODE_MAP, MODES, resolveMode } from './modes.js?v=11.4.0';
 import {
   apiGetRoom,
   apiProbeRooms,
@@ -18,13 +18,13 @@ import {
   parseLiveRoomFromSearch,
   parseRoomInput,
   saveLiveSession,
-} from './online.js?v=11.3.1';
+} from './online.js?v=11.4.0';
 import {
   createHostVoice,
   getRivalryBanter,
   renderResultCardCanvas,
   SPECIAL_ROUNDS,
-} from './personality.js?v=11.3.1';
+} from './personality.js?v=11.4.0';
 import {
   BASTA_ITEMS,
   CATEGORIES,
@@ -39,7 +39,7 @@ import {
   V6_EMOJIS,
   V6_MELODY,
   V6_VF,
-} from './questions.js?v=11.3.1';
+} from './questions.js?v=11.4.0';
 import {
   ACCESSORIES,
   ACHIEVEMENTS,
@@ -49,9 +49,12 @@ import {
   CHIBIS,
   exportBackup,
   FRAMES,
+  getInitialTableNames,
   getRankTitle,
   importBackup,
   loadState,
+  normalizePlayerNames,
+  persistTableNames,
   recordMatchResult,
   recordOnlineHistory,
   recordRecentQuestions,
@@ -59,7 +62,7 @@ import {
   todayISO,
   TROPHIES,
   xpForNextLevel,
-} from './storage.js?v=11.3.1';
+} from './storage.js?v=11.4.0';
 
 const $ = (id) => document.getElementById(id);
 
@@ -151,7 +154,10 @@ function updateTimerUI(left, maxTime) {
     readout.classList.toggle('warn', warn);
   }
   const strip = $('timerStrip');
-  if (strip) strip.setAttribute('aria-valuenow', String(Math.round(pct)));
+  if (strip) {
+    strip.setAttribute('aria-valuenow', String(Math.round(pct)));
+    strip.classList.toggle('is-urgent', warn && sec > 0 && !match?.locked);
+  }
   if (match && !match.def.twoPlayer && !match.def.vsCpu && !match.def.lives && sec !== lastTimerSec) {
     lastTimerSec = sec;
     const hm = $('hudMeta1');
@@ -411,13 +417,14 @@ function syncMissionIndicators() {
 
 const tableRounds = 3;
 function configureTable(names = []) {
-  const size = Number($('tableSize').value);
   const fields = $('tableNames');
-  const defaults = [state.player1, state.player2];
+  if (!fields) return;
+  const size = Number($('tableSize')?.value) || names.length || 2;
+  const defaults = getInitialTableNames(state, size);
   for (let i = 0; i < 8; i++) {
     const input = fields.children[i] || document.createElement('input');
     input.className = 'input';
-    input.maxLength = 14;
+    input.maxLength = 18;
     input.placeholder = 'Jugador ' + (i + 1);
     input.setAttribute('aria-label', input.placeholder);
     if (!input.parentNode) {
@@ -426,6 +433,98 @@ function configureTable(names = []) {
     }
     if (names[i]) input.value = names[i];
     input.hidden = i >= size;
+  }
+}
+
+function getEffectiveHomePlayForm(mode) {
+  const cfg = getModePlayConfig(mode);
+  const pref = state.preferredPlayForm || 'solo';
+  if (cfg[pref]?.enabled) return pref;
+  if (cfg.solo.enabled) return 'solo';
+  if (cfg.coop.enabled) return 'coop';
+  return 'competitive';
+}
+
+function syncHomePlayFormBar() {
+  const def = MODE_MAP[selectedModeId] || MODES[0];
+  const cfg = getModePlayConfig(def);
+  const activeForm = getEffectiveHomePlayForm(def);
+  document.querySelectorAll('#homePlayFormBar [data-homeform]').forEach((btn) => {
+    const f = btn.dataset.homeform;
+    const enabled = Boolean(cfg[f]?.enabled);
+    btn.disabled = !enabled;
+    btn.classList.toggle('active', enabled && f === activeForm);
+    btn.title = enabled ? '' : (cfg[f]?.reason || 'No disponible en este modo');
+  });
+  const ctaLabel = $('btnStartGameLabel');
+  if (ctaLabel) {
+    if (activeForm === 'solo') {
+      ctaLabel.textContent = `Jugar ${def.name} · Solo`;
+    } else if (activeForm === 'coop') {
+      ctaLabel.textContent = `${def.name} · Cooperativo`;
+    } else {
+      ctaLabel.textContent = `${def.name} · Con más gente`;
+    }
+  }
+}
+
+function pulseStartCta() {
+  const btn = $('btnStartGame');
+  if (!btn || prefersReducedMotion()) return;
+  btn.classList.remove('nudge');
+  void btn.offsetWidth;
+  btn.classList.add('nudge');
+}
+
+function renderFormPlayerNames(seats, fixed2p = false, keepCurrent = true) {
+  const box = $('formPlayerNames');
+  const errEl = $('formNamesErr');
+  const sizeRow = $('formTableSizeRow');
+  const hintEl = $('formNamesHint');
+  if (sizeRow) sizeRow.classList.toggle('hidden', fixed2p);
+  if (hintEl) {
+    hintEl.textContent = fixed2p
+      ? 'Escribe y confirma los 2 nombres antes de empezar'
+      : `Escribe y confirma el nombre de cada jugador (${seats})`;
+  }
+  if (errEl) {
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
+  }
+  if (!box) return;
+  const existing = keepCurrent ? Array.from(box.querySelectorAll('input')).map((inp) => inp.value) : [];
+  const saved = getInitialTableNames(state, seats);
+  box.innerHTML = '';
+  for (let i = 0; i < seats; i++) {
+    const wrap = document.createElement('label');
+    wrap.className = 'form-player-field';
+    const sp = document.createElement('span');
+    sp.textContent = `Jugador ${i + 1}`;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'input';
+    inp.maxLength = 18;
+    inp.autocomplete = 'off';
+    inp.placeholder = i === 0 ? 'Ej. Ana' : i === 1 ? 'Ej. Beto' : `Nombre jugador ${i + 1}`;
+    inp.setAttribute('aria-label', `Nombre del Jugador ${i + 1}`);
+    inp.value = existing[i] !== undefined ? existing[i] : (saved[i] || '');
+    inp.addEventListener('input', () => {
+      inp.classList.remove('input-invalid');
+      if (errEl && !errEl.classList.contains('hidden')) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      }
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const inputs = Array.from(box.querySelectorAll('input'));
+        if (i < inputs.length - 1) inputs[i + 1].focus();
+        else $('btnFormStartLocal')?.click();
+      }
+    });
+    wrap.append(sp, inp);
+    box.appendChild(wrap);
   }
 }
 
@@ -446,11 +545,9 @@ function updateStartSummary() {
         : def.ladder
           ? `${def.name} · ${def.questions} rondas · Hasta ×5`
           : `${def.name} · ${rounds} rondas${fmtPart} · ${catText}`;
-  $('tableSetup').classList.toggle('hidden', !def.table);
-  if (def.table) configureTable();
-  $('startSummary').textContent = def.table
-    ? `${$('tableSize').value} personas · ${tableRounds} turnos por persona · Trivia · ${catText}` : summary;
+  if ($('startSummary')) $('startSummary').textContent = summary;
   if ($('bossOptsBox')) $('bossOptsBox').classList.toggle('hidden', !def.bossHp);
+  syncHomePlayFormBar();
 }
 
 // --- BOTTOM SHEETS ---
@@ -640,7 +737,7 @@ function renderFeaturedModes() {
       syncMenuStage(false);
       updateStartSummary();
       menuStage?.trigger('select', 'left');
-      openPlayFormSheet(m.id);
+      pulseStartCta();
     }));
   });
 }
@@ -673,7 +770,10 @@ function renderAllModes() {
       renderFeaturedModes();
       syncMenuStage(false);
       updateStartSummary();
-      openPlayFormSheet(m.id);
+      const form = getEffectiveHomePlayForm(m);
+      closeSheet('modesSheet');
+      if (form === 'solo') startMode(m.id, { playForm: 'solo' });
+      else openPlayFormSheet(m.id);
     }));
   });
 }
@@ -981,8 +1081,15 @@ function startMode(modeId, opts = {}) {
 
   hostVoice.reset();
   const is2p = Boolean(def.twoPlayer);
-  state.player1 = ($('inpP1')?.value || state.player1 || 'Cassiel').trim().slice(0, 18);
-  state.player2 = ($('inpP2')?.value || state.player2 || 'Luisa').trim().slice(0, 18);
+  const explicitNames = Array.isArray(opts.playerNames)
+    ? opts.playerNames.map((n) => String(n ?? '').trim().slice(0, 18)).filter(Boolean)
+    : [];
+  if (explicitNames.length >= 2) {
+    persistTableNames(state, explicitNames);
+  } else {
+    state.player1 = ($('inpP1')?.value || state.player1 || 'Cassiel').trim().slice(0, 18);
+    state.player2 = ($('inpP2')?.value || state.player2 || 'Luisa').trim().slice(0, 18);
+  }
   state.player1Chibi = $('selChibi1')?.value || state.equipped.chibi;
   state.player2Chibi = $('selChibi2')?.value || 'kaito';
   saveState(state);
@@ -997,7 +1104,9 @@ function startMode(modeId, opts = {}) {
     : (def.table || def.daily || def.type === 'basta' || def.type === 'ahorcado' || def.type === 'simon' ? 'classic' : opts.format || selectedFormat);
   const bounds = diffBounds(diffKey);
   const rng = isOnline ? createSeededRng(opts.onlineConfig.seed) : def.daily ? createSeededRng(hashDateSeed(todayISO())) : Math.random;
-  const seats = def.table ? (opts.resumeData?.scores.length || localSeats || Number($('tableSize').value) || 2) : 2;
+  const seats = def.table
+    ? (opts.resumeData?.scores.length || explicitNames.length || localSeats || Number($('formTableSize')?.value) || 2)
+    : 2;
   const totalQ = def.table ? seats * tableRounds : isOnline
     ? opts.onlineConfig.rounds
     : Number(opts.rounds || (def.mastery || def.ladder ? def.questions : (def.twoPlayer || def.type === 'trivia' ? $('selRounds')?.value : def.questions)) || def.questions || 10);
@@ -1041,15 +1150,18 @@ function startMode(modeId, opts = {}) {
   };
 
   if (def.table) {
-    $('tableSize').value = seats;
-    configureTable(opts.resumeData?.names);
-    match.names = Array.from($('tableNames').children).slice(0, seats)
-      .map(input => input.value.trim() || input.placeholder);
+    if (explicitNames.length >= 2) {
+      match.names = explicitNames.slice(0, seats);
+    } else if (Array.isArray(opts.resumeData?.names) && opts.resumeData.names.length >= 2) {
+      match.names = opts.resumeData.names.slice(0, seats);
+    } else {
+      match.names = getInitialTableNames(state, seats).map((n, i) => n || `Jugador ${i + 1}`);
+    }
     for (let i = 2; i < seats; i++) {
       match.scores.push(0);
       match.pStats.push(makePlayerStats());
       match.usedByPlayer.push({ f: false, p: false, s: false });
-      match.chibis.push(CHIBIS[i].id);
+      match.chibis.push(CHIBIS[i % CHIBIS.length].id);
     }
   }
   $('viewGame').inert = false;
@@ -1240,18 +1352,22 @@ function updateHud() {
   $('hudScore0').textContent = String(match.scores[0]);
   $('hudMeta0').textContent = `🔥 ${p0.streak} · ✅ ${p0.correct}`;
   $('hudCard0').classList.toggle('active-p1', !d.twoPlayer || match.turn === 0);
+  $('hudCard0').classList.toggle('on-fire', p0.streak >= 3);
 
   if (d.twoPlayer || d.vsCpu) {
     $('hudName1').textContent = match.names[1];
     $('hudScore1').textContent = String(match.scores[1]);
     $('hudMeta1').textContent = `🔥 ${p1.streak} · ✅ ${p1.correct}`;
     $('hudCard1').classList.toggle('active-p2', d.twoPlayer && match.turn === 1);
+    $('hudCard1').classList.toggle('on-fire', p1.streak >= 3);
   } else {
     $('hudName1').textContent = d.school ? 'Grado' : 'Progreso';
     $('hudScore1').textContent = d.school ? SCHOOL_GRADES[Math.min(4, Math.floor((match.i / Math.max(1, match.questions.length)) * 5))] : prog;
     $('hudMeta1').textContent = d.lives ? '❤️'.repeat(Math.max(0, match.lives)) : `⏱️ ${Math.ceil(match.left)}s`;
-    $('hudCard1').classList.remove('active-p2');
+    $('hudCard1').classList.remove('active-p2', 'on-fire');
   }
+  const activeStreak = d.twoPlayer ? (match.pStats[match.turn]?.streak || 0) : p0.streak;
+  $('stage3dWrap')?.classList.toggle('streak-glow', activeStreak >= 3);
 
   if (playStage) playStage.highlightActiveTurn(d.twoPlayer && !d.table && match.turn === 1 ? 'right' : 'left');
 }
@@ -1340,6 +1456,12 @@ function renderCurrentStep() {
   match.activeTactic = { shield: false, double: false };
   if (document.activeElement instanceof HTMLElement && $('viewGame')?.contains(document.activeElement)) {
     document.activeElement.blur();
+  }
+  const qc = $('heroQCard');
+  if (qc && !prefersReducedMotion()) {
+    qc.classList.remove('q-card-enter', 'card-ok', 'card-bad', 'card-skip');
+    void qc.offsetWidth;
+    qc.classList.add('q-card-enter');
   }
 
   if (d.type === 'buzzer' && !match.buzzLocked) {
@@ -1490,6 +1612,14 @@ function answerTrivia(btn, origIdx) {
   ps.answers += 1; ps.totalTimeMs += Math.min(elapsed, match.maxTime * 1000);
   const fast = match.left >= match.maxTime * 0.55;
 
+  if (!prefersReducedMotion()) {
+    const qc = $('heroQCard');
+    if (qc) {
+      qc.classList.remove('q-card-enter', 'card-ok', 'card-bad', 'card-skip');
+      void qc.offsetWidth;
+      qc.classList.add(ok ? 'card-ok' : 'card-bad');
+    }
+  }
   if (ok) {
     ps.correct += 1; ps.streak += 1; ps.maxStreak = Math.max(ps.maxStreak, ps.streak);
     if (d.coop) {
@@ -2486,7 +2616,7 @@ function renderPodiumAndHighlights({ ranking, highlights, title, subtitle, hostL
       podiumEl.classList.toggle('is-2p', ranking.length === 2);
       podiumEl.innerHTML = slots.map((p) => `
         <div class="podium-col rank-${p.rank}">
-          <span aria-hidden="true">${p.medal}</span>
+          <span class="podium-medal" aria-hidden="true">${p.medal}</span>
           <div class="podium-avatar">${renderCharacterSVG(p.chibi || 'nova')}</div>
           <span class="podium-name">${escHtml(p.name)}</span>
           <div class="podium-block">${p.score}<small>pts</small></div>
@@ -2853,8 +2983,26 @@ function copyText(text, btn, okLabel) {
 
 // --- EVENTOS ---
 function wireEvents() {
-  $('tableSize').onchange = updateStartSummary;
-  $('btnStartGame').onclick = () => { audio.unlock(); audio.play('click'); openPlayFormSheet(selectedModeId); };
+  $('homePlayFormBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-homeform]');
+    if (!btn || btn.disabled) return;
+    const f = btn.dataset.homeform;
+    audio.unlock(); audio.play('click'); audio.haptic(8, state.hapticsEnabled);
+    state.preferredPlayForm = f;
+    saveState(state);
+    syncHomePlayFormBar();
+    pulseStartCta();
+  });
+  $('btnStartGame').onclick = () => {
+    audio.unlock(); audio.play('click');
+    const mode = resolveMode(selectedModeId);
+    const activeForm = getEffectiveHomePlayForm(mode);
+    if (activeForm === 'solo') {
+      startMode(mode.id, { playForm: 'solo' });
+    } else {
+      openPlayFormSheet(mode.id);
+    }
+  };
   $('btnQuickJoinCode')?.addEventListener('click', () => {
     audio.unlock(); audio.play('click');
     pendingOnlineLaunch = null;
@@ -2870,6 +3018,7 @@ function wireEvents() {
     state.preferredPlayForm = f;
     saveState(state);
     $('formTableSetup')?.classList.add('hidden');
+    syncHomePlayFormBar();
     renderPlayFormSheet();
   });
   $('btnFormGoSolo')?.addEventListener('click', () => {
@@ -2921,26 +3070,67 @@ function wireEvents() {
     closeSheet('playFormSheet');
     openSheet('onlineSheet');
   });
+  $('formTableSize')?.addEventListener('change', () => {
+    const seats = Number($('formTableSize')?.value) || 2;
+    renderFormPlayerNames(seats, false, true);
+  });
   $('btnFormGoLocal')?.addEventListener('click', () => {
     const mode = resolveMode(formSheetModeId);
     const cfg = getModePlayConfig(mode);
     const f = formSelectedPlayForm === 'coop' ? 'coop' : 'competitive';
     state.preferredPlayForm = f;
     saveState(state);
-    if (cfg[f]?.localFixed2p) {
-      closeSheet('playFormSheet');
-      startMode(mode.id, { playForm: f });
-      return;
+    const fixed2p = Boolean(cfg[f]?.localFixed2p);
+    const seats = fixed2p ? 2 : (Number($('formTableSize')?.value) || 4);
+    const panel = $('formTableSetup');
+    if (panel) panel.classList.remove('hidden');
+    renderFormPlayerNames(seats, fixed2p, false);
+    const inputs = Array.from($('formPlayerNames')?.querySelectorAll('input') || []);
+    const firstEmpty = inputs.find((inp) => !inp.value.trim()) || inputs[0];
+    if (firstEmpty) {
+      requestAnimationFrame(() => {
+        firstEmpty.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        firstEmpty.focus();
+      });
     }
-    $('formTableSetup')?.classList.toggle('hidden');
   });
   $('btnFormStartLocal')?.addEventListener('click', () => {
-    const seats = Number($('formTableSize')?.value) || 2;
+    const mode = resolveMode(formSheetModeId);
+    const cfg = getModePlayConfig(mode);
     const f = formSelectedPlayForm === 'coop' ? 'coop' : 'competitive';
+    const fixed2p = Boolean(cfg[f]?.localFixed2p);
+    const seats = fixed2p ? 2 : (Number($('formTableSize')?.value) || 2);
+    const inputs = Array.from($('formPlayerNames')?.querySelectorAll('input') || []);
+    const rawNames = inputs.map((inp) => inp.value);
+    const res = normalizePlayerNames(rawNames, seats);
+    if (!res.ok) {
+      const errEl = $('formNamesErr');
+      if (errEl) {
+        errEl.textContent = `Escribe el nombre del Jugador ${res.missingIndex + 1} para empezar.`;
+        errEl.classList.remove('hidden');
+      }
+      const badInput = inputs[res.missingIndex];
+      if (badInput) {
+        badInput.classList.remove('input-invalid');
+        void badInput.offsetWidth;
+        badInput.classList.add('input-invalid');
+        badInput.focus();
+      }
+      audio.play('wrong');
+      return;
+    }
+    persistTableNames(state, res.names);
     state.preferredPlayForm = f;
     saveState(state);
+    if ($('inpP1')) $('inpP1').value = res.names[0];
+    if ($('inpP2') && res.names[1]) $('inpP2').value = res.names[1];
+    syncHeroPlayerPill();
     closeSheet('playFormSheet');
-    startMode(formSheetModeId, { playForm: f, tableSeats: seats });
+    startMode(formSheetModeId, {
+      playForm: f,
+      tableSeats: fixed2p ? 0 : seats,
+      playerNames: res.names,
+    });
   });
   $('btnOpenCharSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('charSheet'); };
   $('btnOpenMenuSheet').onclick = () => { audio.unlock(); audio.play('click'); openSheet('menuSheet'); };
@@ -3328,7 +3518,15 @@ function wireEvents() {
       return;
     }
     if (match.isOnline) startMode('online', { onlineConfig: match.onlineConfig, rivalResult: match.rivalResult });
-    else startMode(match.modeId, { cat: match.def.mastery ? match.cat : match.cat, diff: match.diffKey, format: match.format, swapStarter: Boolean(match.def.twoPlayer) });
+    else startMode(match.modeId, {
+      cat: match.def.mastery ? match.cat : match.cat,
+      diff: match.diffKey,
+      format: match.format,
+      playForm: match.playForm,
+      tableSeats: match.def.table ? match.names.length : 0,
+      playerNames: match.def.twoPlayer ? [...match.names] : undefined,
+      swapStarter: Boolean(match.def.twoPlayer),
+    });
   };
   $('btnResMenu').onclick = () => {
     if (liveRoom) leaveLiveRoomLocal(true);
@@ -3345,7 +3543,10 @@ function wireEvents() {
   $('btnFifty').onclick = () => {
     if (!match || match.locked) return; const u = match.usedByPlayer[currentOwner()]; if (u.f) return; u.f = true; updateLifelineButtons();
     audio.play('click');
-    shuffle(match.order.map((o, idx) => ({ o, idx })).filter((x) => x.o !== match.cur.ans)).slice(0, 2).forEach((w) => { const btn = $('optsGrid').children[w.idx]; if (btn) { btn.classList.add('dim'); btn.disabled = true; } });
+    shuffle(match.order.map((o, idx) => ({ o, idx })).filter((x) => x.o !== match.cur.ans)).slice(0, 2).forEach((w) => {
+      const btn = $('optsGrid').children[w.idx];
+      if (btn) { btn.classList.add('dim', 'cut-out'); btn.disabled = true; }
+    });
     if (match.isLiveOnline && liveRoom && liveToken) {
       apiRoomAction({ action: 'lifeline', code: liveRoom.code, token: liveToken, type: 'f' }).catch(() => {});
     }
@@ -3357,6 +3558,13 @@ function wireEvents() {
     match.left += 5;
     if (match.left > match.maxTime) match.maxTime = match.left;
     updateTimerUI(match.left, match.maxTime);
+    const ts = $('timerStrip');
+    if (ts && !prefersReducedMotion()) {
+      ts.classList.remove('timer-boost');
+      void ts.offsetWidth;
+      ts.classList.add('timer-boost');
+      setTimeout(() => ts.classList.remove('timer-boost'), 600);
+    }
     updateLifelineButtons(); audio.play('fever'); showScorePopup('⏳ +5s', 'ok');
     if (match.isLiveOnline && liveRoom && liveToken) {
       if (liveRoom.me) liveRoom.me.extraTimeQ = liveRoom.qIndex;
@@ -3374,6 +3582,12 @@ function wireEvents() {
       return;
     }
     match.locked = true; clearTimers(); updateLifelineButtons();
+    const qc = $('heroQCard');
+    if (qc && !prefersReducedMotion()) {
+      qc.classList.remove('q-card-enter', 'card-ok', 'card-bad', 'card-skip');
+      void qc.offsetWidth;
+      qc.classList.add('card-skip');
+    }
     const ansLabel = match.cur?.opts?.[match.cur.ans] || '—';
     $('msgBar').textContent = `⏭️ Era: ${ansLabel}`;
     announceSR($('msgBar').textContent);

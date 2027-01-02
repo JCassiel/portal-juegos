@@ -1,18 +1,18 @@
-// Service Worker ligero para Chispazo v11.3.1
+// Service Worker ligero para Chispazo v11.4.0
 // Permite carga casi instantánea y Mesa de amigos 100% offline sin interceptar /api/* ni el hub.
 
-const CACHE_NAME = 'chispazo-v11.3.1';
+const CACHE_NAME = 'chispazo-v11.4.0';
 const CORE_ASSETS = [
   '/duelo/',
-  '/duelo/css/duelo.css?v=11.3.1',
-  '/duelo/js/app.js?v=11.3.1',
+  '/duelo/css/duelo.css?v=11.4.0',
+  '/duelo/js/app.js?v=11.4.0',
   '/duelo/js/audio.js?v=10.0',
-  '/duelo/js/characters.js?v=11.3.1',
-  '/duelo/js/modes.js?v=11.3.1',
-  '/duelo/js/online.js?v=11.3.1',
-  '/duelo/js/personality.js?v=11.3.1',
-  '/duelo/js/questions.js?v=11.3.1',
-  '/duelo/js/storage.js?v=11.3.1',
+  '/duelo/js/characters.js?v=11.4.0',
+  '/duelo/js/modes.js?v=11.4.0',
+  '/duelo/js/online.js?v=11.4.0',
+  '/duelo/js/personality.js?v=11.4.0',
+  '/duelo/js/questions.js?v=11.4.0',
+  '/duelo/js/storage.js?v=11.4.0',
   '/duelo/icons/icon.svg',
   '/duelo/manifest.webmanifest',
 ];
